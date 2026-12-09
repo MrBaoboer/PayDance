@@ -8,7 +8,7 @@ Build artifacts and verification files are available in [GitHub Releases](https:
 
 ## Unreleased
 
-- The Windows app restores the last main window or mini card and its position at startup. If it was minimized or hidden to the tray, it starts in the tray.
+- The Windows app restores the last main window or mini card and its position at startup. A manual launch shows the window. At Windows sign-in, the app stays in the tray if it was minimized or hidden to the tray.
 
 ## Released
 ### v0.10.0
