@@ -133,6 +133,18 @@ describe("window mode preferences", () => {
     ).toEqual({ x: 1_424, y: 120 });
   });
 
+  it("preserves a fully visible card next to the bottom-right edge", () => {
+    const position = { x: 1_730, y: 964 };
+    expect(
+      resolveVisibleWindowPosition({
+        fallbackPosition: { x: 80, y: 80 },
+        position,
+        size: { width: 188, height: 66 },
+        workAreas: [{ x: 0, y: 0, width: 1_920, height: 1_032 }],
+      }),
+    ).toEqual(position);
+  });
+
   it("preserves a saved position on a secondary monitor to the left", () => {
     expect(
       resolveVisibleWindowPosition({

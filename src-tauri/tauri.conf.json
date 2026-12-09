@@ -23,6 +23,7 @@
         "transparent": true,
         "shadow": false,
         "resizable": true,
+        "visible": false,
         "theme": "Light",
         "alwaysOnTop": false
       },

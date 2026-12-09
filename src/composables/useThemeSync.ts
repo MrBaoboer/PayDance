@@ -43,8 +43,11 @@ export function useThemeSync(
   const isThemeSwitching = ref(false);
   let themeApplyToken = 0;
 
-  const applyThemeMode = async (mode: ThemeMode, options: { persist?: boolean } = {}) => {
-    const { persist = true } = options;
+  const applyThemeMode = async (
+    mode: ThemeMode,
+    options: { beforeShow?: boolean; persist?: boolean } = {},
+  ) => {
+    const { beforeShow = false, persist = true } = options;
     const token = ++themeApplyToken;
     isThemeSwitching.value = true;
     setDocumentThemeSwitching(true);
@@ -52,13 +55,13 @@ export function useThemeSync(
     try {
       syncDocumentColorScheme(mode);
       themeMode.value = mode;
-      await waitForThemePaint();
+      if (!beforeShow) await waitForThemePaint();
       if (token !== themeApplyToken) return;
 
       await appWindow.setTheme(mode);
       if (token !== themeApplyToken) return;
 
-      await waitForNextFrame();
+      if (!beforeShow) await waitForNextFrame();
       if (token !== themeApplyToken) return;
 
       // Release the atomic paint freeze as soon as web + native surfaces settle; do not

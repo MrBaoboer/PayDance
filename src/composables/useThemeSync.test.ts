@@ -59,6 +59,24 @@ describe("useThemeSync", () => {
     expect(saveStateNow).not.toHaveBeenCalled();
   });
 
+  it("initializes the theme before a hidden window can produce paint frames", async () => {
+    const requestAnimationFrame = vi.fn(() => 0);
+    vi.stubGlobal("window", { requestAnimationFrame });
+    const themeMode = ref<ThemeMode>("light");
+    const setTheme = vi.fn(async () => undefined);
+    const { applyThemeMode } = useThemeSync(
+      { setTheme },
+      themeMode,
+      async () => undefined,
+    );
+
+    await applyThemeMode("dark", { beforeShow: true, persist: false });
+
+    expect(themeMode.value).toBe("dark");
+    expect(setTheme).toHaveBeenCalledWith("dark");
+    expect(requestAnimationFrame).not.toHaveBeenCalled();
+  });
+
   it("freezes document transitions and waits two paint frames before native theme sync", async () => {
     const rafCallbacks: FrameRequestCallback[] = [];
     const classes = new Set<string>();

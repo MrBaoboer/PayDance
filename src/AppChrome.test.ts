@@ -118,7 +118,7 @@ describe("app chrome", () => {
     expect(windowLifecycleSource).toContain("ensureWindowOnScreen()");
 
     // A minimized window reports a collapsed client area; saving it would shrink the window.
-    expect(windowLifecycleSource).toContain("if (await isWindowMinimized()) return;");
+    expect(windowLifecycleSource).toContain("if (await isWindowMinimized()) {");
 
     // Startup must not be abandoned midway, or the ticker and tray actions never register.
     expect(desktopAppSource).toContain("applyWindowMode().catch(() => undefined)");

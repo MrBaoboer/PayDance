@@ -45,6 +45,7 @@ export type PersistedWindowState = {
   miniOpacityPercent: number;
   mainPosition?: WindowPosition;
   miniPosition?: WindowPosition;
+  windowVisible?: boolean;
 };
 
 const serializeSalaryConfig = (config: SalaryConfig) =>
@@ -200,18 +201,21 @@ export function useSalarySettings(
       console.error("Failed to clear an unusable stored window position", error);
     }
 
-    return resolveWindowPreferences({
-      savedFullSize: record.savedFullSize,
-      savedIsMiniMode: record.savedIsMiniMode,
-      savedMainPosition: record.savedMainPosition,
-      savedMiniOpacityPercent: record.savedMiniOpacityPercent,
-      savedMiniPosition: record.savedMiniPosition,
-      savedMiniSize: record.savedMiniSize,
-      savedSettingsVersion: record.savedSettingsVersion,
-    });
+    return {
+      ...resolveWindowPreferences({
+        savedFullSize: record.savedFullSize,
+        savedIsMiniMode: record.savedIsMiniMode,
+        savedMainPosition: record.savedMainPosition,
+        savedMiniOpacityPercent: record.savedMiniOpacityPercent,
+        savedMiniPosition: record.savedMiniPosition,
+        savedMiniSize: record.savedMiniSize,
+        savedSettingsVersion: record.savedSettingsVersion,
+      }),
+      windowVisible: record.savedWindowVisible,
+    };
   };
 
-  const loadSettings = async () => {
+  const loadSettings = async (): Promise<PersistedWindowState> => {
     try {
       const preferences = await readSettings();
       isSettingsReadOnly.value = false;
