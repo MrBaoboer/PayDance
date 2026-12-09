@@ -78,16 +78,18 @@ describe("app chrome", () => {
   });
 
   it("flushes pending state and exits from the frontend when tray quit is requested", () => {
+    const exitListenerStart = desktopAppSource.indexOf('"before-app-exit"');
     const exitListener = desktopAppSource.slice(
-      desktopAppSource.indexOf('appWindow.listen("before-app-exit"'),
-      desktopAppSource.indexOf(
-        "await appWindow.onMoved",
-        desktopAppSource.indexOf('appWindow.listen("before-app-exit"'),
-      ),
+      exitListenerStart,
+      desktopAppSource.indexOf("await appWindow.onMoved", exitListenerStart),
     );
 
     expect(exitListener).toContain('await import("@tauri-apps/plugin-process")');
     expect(exitListener).toContain("await saveStateNow()");
+    expect(exitListener).toContain("lifecycle.prepareForExit(payload)");
+    expect(exitListener.indexOf("lifecycle.prepareForExit(payload)")).toBeLessThan(
+      exitListener.indexOf("await saveStateNow()"),
+    );
     expect(exitListener).toContain("await exit(0)");
   });
 
@@ -118,7 +120,7 @@ describe("app chrome", () => {
     expect(windowLifecycleSource).toContain("ensureWindowOnScreen()");
 
     // A minimized window reports a collapsed client area; saving it would shrink the window.
-    expect(windowLifecycleSource).toContain("if (await isWindowMinimized()) {");
+    expect(windowLifecycleSource).toContain("await isWindowMinimized()");
 
     // Startup must not be abandoned midway, or the ticker and tray actions never register.
     expect(desktopAppSource).toContain("applyWindowMode().catch(() => undefined)");

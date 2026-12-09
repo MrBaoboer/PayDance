@@ -4,6 +4,7 @@
 //
 // Additional terms: see /legal/ADDITIONAL_TERMS.md
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   fromDesktopHostSize,
@@ -220,7 +221,8 @@ onMounted(async () => {
   });
 
   unlisteners.push(
-    await appWindow.listen("before-app-exit", async () => {
+    await appWindow.listen<boolean | null>("before-app-exit", async ({ payload }) => {
+      lifecycle.prepareForExit(payload);
       try {
         await saveStateNow();
       } finally {
@@ -239,7 +241,10 @@ onMounted(async () => {
     })),
   );
 
-  await lifecycle.restoreWindowVisibility();
+  const isAutostartLaunch = await invoke<boolean>("is_autostart_launch").catch(
+    () => false,
+  );
+  await lifecycle.restoreWindowVisibility(isAutostartLaunch);
   await autostart.refreshAutostart();
   startTicker();
   updater.startUpdateMonitor();

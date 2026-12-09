@@ -70,18 +70,18 @@ export function useAppWindowLifecycle(
     await saveStateNow();
   };
 
-  const restoreWindowVisibility = async () => {
+  const restoreWindowVisibility = async (isAutostartLaunch: boolean) => {
     windowRestored = true;
     // The tray can show the native window before the webview finishes loading preferences.
-    if (await appWindow.isVisible()) {
-      if (!windowVisible.value) {
-        windowVisible.value = true;
-        await saveStateNow();
-      }
-    } else if (windowVisible.value) {
-      await appWindow.show();
+    const alreadyVisible = await appWindow.isVisible();
+    if (isAutostartLaunch && !alreadyVisible && !windowVisible.value) return;
+
+    if (!alreadyVisible) await appWindow.show();
+    if (!windowVisible.value) {
+      windowVisible.value = true;
+      await saveStateNow();
     }
-    if (windowVisible.value) await reapplyTaskbarVisibility();
+    await reapplyTaskbarVisibility();
   };
 
   const isWindowMinimized = async () => {
@@ -96,7 +96,9 @@ export function useAppWindowLifecycle(
   // Persisting that would silently shrink the saved window size to its minimum, so skip it.
   const persistWindowSize = async () => {
     if (!(await appWindow.isVisible())) return;
-    if (await isWindowMinimized()) {
+    const minimized = await isWindowMinimized();
+    if (!windowRestored) return;
+    if (minimized) {
       if (windowVisible.value) {
         windowVisible.value = false;
         await saveStateNow();
@@ -182,9 +184,16 @@ export function useAppWindowLifecycle(
     window.clearTimeout(saveWindowSizeTimer);
   };
 
+  const prepareForExit = (visible: boolean | null) => {
+    windowRestored = false;
+    clearWindowLifecycleTimers();
+    if (typeof visible === "boolean") windowVisible.value = visible;
+  };
+
   return {
     clearWindowLifecycleTimers,
     hideWindowToTray,
+    prepareForExit,
     registerWindowLifecycle,
     restoreWindowVisibility,
   };
