@@ -264,6 +264,31 @@ describe("useSalarySettings", () => {
     expect(windowPreferences.mainPosition).toEqual({ x: 320, y: 200 });
   });
 
+  it("saves and reloads a hidden mini window without discarding its position", async () => {
+    const persisted = new Map<string, unknown>();
+    storeMocks.get.mockImplementation(async (key: string) => persisted.get(key));
+    storeMocks.set.mockImplementation(async (key: string, value: unknown) => {
+      persisted.set(key, value);
+    });
+    const { useSalarySettings } = await import("./useSalarySettings");
+    const settings = useSalarySettings(createMockStore);
+    const preferences = await settings.loadSettings();
+    expect(preferences.windowVisible).toBeUndefined();
+
+    await settings.saveSettings({
+      ...preferences,
+      isMiniMode: true,
+      miniPosition: { x: 1_730, y: 964 },
+      windowVisible: false,
+    });
+
+    expect(await useSalarySettings(createMockStore).loadSettings()).toMatchObject({
+      isMiniMode: true,
+      miniPosition: { x: 1_730, y: 964 },
+      windowVisible: false,
+    });
+  });
+
   it("blocks subsequent automatic saves when unreadable settings could not be backed up", async () => {
     storeMocks.get.mockRejectedValue(new Error("locked file"));
 

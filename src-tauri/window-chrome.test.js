@@ -90,7 +90,12 @@ describe("desktop window chrome", () => {
       resolve(tauriDir, "..", "src", "DesktopApp.vue"),
       "utf8",
     );
-    expect(desktopApp).toContain('@close="appWindow.hide()"');
+    expect(desktopApp).toContain('@close="lifecycle.hideWindowToTray"');
+    const windowLifecycle = readFileSync(
+      resolve(tauriDir, "..", "src", "composables", "useAppWindowLifecycle.ts"),
+      "utf8",
+    );
+    expect(windowLifecycle).toContain("await appWindow.hide()");
     expect(desktopApp).not.toContain("appWindow.close()");
     expect(defaultCapability.permissions).not.toContain("core:window:allow-close");
   });

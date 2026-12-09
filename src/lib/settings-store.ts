@@ -21,4 +21,5 @@ export const settingsStoreKeys = {
   locale: "locale",
   settingsVersion: "settingsVersion",
   themeMode: "themeMode",
+  windowVisible: "windowVisible",
 } as const;

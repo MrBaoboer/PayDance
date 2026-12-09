@@ -22,6 +22,7 @@ export function useWindowStatePersistence({
   miniPosition,
   miniSize,
   saveSettings,
+  windowVisible,
 }: {
   defaultWindowPreferences: WindowPreferences;
   fullSize: Ref<WindowSize>;
@@ -33,6 +34,7 @@ export function useWindowStatePersistence({
   miniPosition: Ref<WindowPosition | undefined>;
   miniSize: Ref<WindowSize>;
   saveSettings: (state: PersistedWindowState) => Promise<void>;
+  windowVisible?: Ref<boolean>;
 }) {
   let saveStateTimer = 0;
   let pendingState: PersistedWindowState | null = null;
@@ -45,6 +47,7 @@ export function useWindowStatePersistence({
     miniOpacityPercent: miniOpacityPercent.value,
     miniPosition: miniPosition.value,
     miniSize: miniSize.value,
+    windowVisible: windowVisible?.value,
   });
 
   const drainSaveQueue = async () => {

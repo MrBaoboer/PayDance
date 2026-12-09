@@ -43,6 +43,7 @@ import ResizeHandles from "./components/onboarding/ResizeHandles.vue";
 const appWindow = getCurrentWindow();
 const isOpacityPanelWindow = appWindow.label === "mini-opacity";
 const hasCustomCurrencyInOnboarding = ref(false);
+const windowVisible = ref(true);
 const settings = useSalarySettings(undefined, () => t.value);
 const { amountMode, alwaysOnTop, config, currencySymbol, locale, themeMode } = settings;
 const { t } = provideI18n(locale);
@@ -73,16 +74,11 @@ const windowPosition = useWindowPositionRecovery({
 });
 const { clearSaveStateTimer, loadWindowPreferences, saveStateNow, scheduleSaveState } =
   useWindowStatePersistence({
-    defaultWindowPreferences: windowPrefs.defaultWindowPreferences,
-    fullSize,
-    isMiniMode,
+    ...windowPrefs,
     isSettingsReady: settings.isSettingsReady,
     loadSettings: settings.loadSettings,
-    mainPosition,
-    miniOpacityPercent,
-    miniPosition,
-    miniSize,
     saveSettings: settings.saveSettings,
+    windowVisible,
   });
 const updater = useAppUpdater({ beforeInstall: saveStateNow });
 provideUpdaterContext({
@@ -172,22 +168,20 @@ const startDrag = async (event: MouseEvent) => {
 const startResize = async (direction: ResizeDirection) => {
   await appWindow.startResizeDragging(direction);
 };
-const { clearWindowLifecycleTimers, registerWindowLifecycle } = useAppWindowLifecycle(
-  appWindow,
-  {
-    ensureWindowOnScreen: windowPosition.ensureWindowOnScreen,
-    fullSize,
-    hideMiniOpacityPanel,
-    isMiniMode,
-    isSettingsReady: settings.isSettingsReady,
-    miniSize,
-    onRestoreFromMini: () => shell.setMiniMode(false),
-    onWindowShown: refreshNow,
-    reapplyTaskbarVisibility,
-    saveStateNow,
-    updateMiniOpacityPercent,
-  },
-);
+const lifecycle = useAppWindowLifecycle(appWindow, {
+  ensureWindowOnScreen: windowPosition.ensureWindowOnScreen,
+  fullSize,
+  hideMiniOpacityPanel,
+  isMiniMode,
+  isSettingsReady: settings.isSettingsReady,
+  miniSize,
+  onRestoreFromMini: () => shell.setMiniMode(false),
+  onWindowShown: refreshNow,
+  reapplyTaskbarVisibility,
+  saveStateNow,
+  updateMiniOpacityPercent,
+  windowVisible,
+});
 
 watch(locale, (next) => {
   if (isOpacityPanelWindow) return;
@@ -211,10 +205,13 @@ const unlisteners: Array<() => void> = [];
 onMounted(async () => {
   if (isOpacityPanelWindow) return;
 
-  unlisteners.push(...(await registerWindowLifecycle()));
-  windowPrefs.applyLoadedWindowPreferences(await loadWindowPreferences());
-  await autostart.refreshAutostart();
-  await applyThemeMode(themeMode.value, { persist: false });
+  unlisteners.push(...(await lifecycle.registerWindowLifecycle()));
+  const preferences = await loadWindowPreferences();
+  windowPrefs.applyLoadedWindowPreferences(preferences);
+  windowVisible.value = preferences.windowVisible !== false;
+  await applyThemeMode(themeMode.value, { beforeShow: true, persist: false }).catch(
+    () => undefined,
+  );
   await applyWindowMode().catch(() => undefined);
   await windowPosition.restoreWindowPosition().catch(() => undefined);
   void appWindow.emit(trayStateChangedEventName, {
@@ -242,6 +239,8 @@ onMounted(async () => {
     })),
   );
 
+  await lifecycle.restoreWindowVisibility();
+  await autostart.refreshAutostart();
   startTicker();
   updater.startUpdateMonitor();
 });
@@ -250,7 +249,7 @@ onBeforeUnmount(() => {
   stopTicker();
   updater.stopUpdateMonitor();
   clearSaveStateTimer();
-  clearWindowLifecycleTimers();
+  lifecycle.clearWindowLifecycleTimers();
   clearMiniDrag();
   for (const unlisten of unlisteners) {
     unlisten();
@@ -320,7 +319,7 @@ onBeforeUnmount(() => {
         :status-text="dashboard.statusText.value"
         :theme-mode="themeMode"
         :worked-time-text="dashboard.workedTimeText.value"
-        @close="appWindow.hide()"
+        @close="lifecycle.hideWindowToTray"
         @complete-onboarding="shell.completeOnboarding"
         @drag-start="startDrag"
         @minimize="appWindow.minimize()"

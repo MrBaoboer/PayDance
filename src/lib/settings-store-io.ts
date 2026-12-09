@@ -32,6 +32,7 @@ export type PersistedSettingsRecord = {
   savedSettingsVersion: number | undefined;
   savedTheme: ThemeMode | undefined;
   savedTop: boolean | undefined;
+  savedWindowVisible: boolean | undefined;
 };
 
 export type WritableSettingsPayload = {
@@ -46,7 +47,7 @@ export type WritableSettingsPayload = {
 };
 
 // Fail fast on the primary config read if the file is locked or unreadable, then batch
-// the remaining 13 independent reads concurrently instead of 14 serial IPC round-trips.
+// the remaining reads concurrently.
 export async function readPersistedSettingsRecord(
   store: SettingsStoreAdapter,
 ): Promise<PersistedSettingsRecord> {
@@ -65,6 +66,7 @@ export async function readPersistedSettingsRecord(
     savedSettingsVersion,
     savedHasCompletedOnboarding,
     savedLocale,
+    savedWindowVisible,
   ] = await Promise.all([
     store.get<string>(settingsStoreKeys.currencySymbol),
     store.get<boolean>(settingsStoreKeys.alwaysOnTop),
@@ -79,6 +81,7 @@ export async function readPersistedSettingsRecord(
     store.get<number>(settingsStoreKeys.settingsVersion),
     store.get<boolean>(settingsStoreKeys.hasCompletedOnboarding),
     store.get<string>(settingsStoreKeys.locale),
+    store.get<boolean>(settingsStoreKeys.windowVisible),
   ]);
 
   return {
@@ -96,6 +99,7 @@ export async function readPersistedSettingsRecord(
     savedSettingsVersion,
     savedTheme,
     savedTop,
+    savedWindowVisible,
   };
 }
 
@@ -174,6 +178,10 @@ export async function writePersistedSettingsPayload(
 
   if (payload.config) {
     writes.unshift(store.set(settingsStoreKeys.config, payload.config));
+  }
+
+  if (typeof windowState.windowVisible === "boolean") {
+    writes.push(store.set(settingsStoreKeys.windowVisible, windowState.windowVisible));
   }
 
   await Promise.all(writes);

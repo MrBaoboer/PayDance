@@ -18,6 +18,7 @@ type UnlistenFn = () => void;
 type LifecycleWindow = {
   hide: () => Promise<void>;
   isMinimized?: () => Promise<boolean>;
+  isVisible: () => Promise<boolean>;
   listen: <T>(
     event: string,
     handler: (event: { payload: T }) => void,
@@ -26,6 +27,7 @@ type LifecycleWindow = {
     handler: (event: { preventDefault: () => void }) => Promise<void> | void,
   ) => Promise<UnlistenFn>;
   onResized: (handler: () => void) => Promise<UnlistenFn>;
+  show: () => Promise<void>;
 };
 
 export function useAppWindowLifecycle(
@@ -42,6 +44,7 @@ export function useAppWindowLifecycle(
     reapplyTaskbarVisibility = async () => undefined,
     saveStateNow,
     updateMiniOpacityPercent,
+    windowVisible,
   }: {
     ensureWindowOnScreen?: () => Promise<boolean>;
     hideMiniOpacityPanel?: () => Promise<void>;
@@ -54,9 +57,32 @@ export function useAppWindowLifecycle(
     miniSize: Ref<WindowSize>;
     saveStateNow: () => Promise<void>;
     updateMiniOpacityPercent: (value: number, options?: { commit?: boolean }) => void;
+    windowVisible: Ref<boolean>;
   },
 ) {
   let saveWindowSizeTimer = 0;
+  let windowRestored = false;
+
+  const hideWindowToTray = async () => {
+    await hideMiniOpacityPanel();
+    await appWindow.hide();
+    windowVisible.value = false;
+    await saveStateNow();
+  };
+
+  const restoreWindowVisibility = async () => {
+    windowRestored = true;
+    // The tray can show the native window before the webview finishes loading preferences.
+    if (await appWindow.isVisible()) {
+      if (!windowVisible.value) {
+        windowVisible.value = true;
+        await saveStateNow();
+      }
+    } else if (windowVisible.value) {
+      await appWindow.show();
+    }
+    if (windowVisible.value) await reapplyTaskbarVisibility();
+  };
 
   const isWindowMinimized = async () => {
     try {
@@ -69,10 +95,18 @@ export function useAppWindowLifecycle(
   // Windows resizes a minimized window's client area to nothing before parking it offscreen.
   // Persisting that would silently shrink the saved window size to its minimum, so skip it.
   const persistWindowSize = async () => {
-    if (await isWindowMinimized()) return;
+    if (!(await appWindow.isVisible())) return;
+    if (await isWindowMinimized()) {
+      if (windowVisible.value) {
+        windowVisible.value = false;
+        await saveStateNow();
+      }
+      return;
+    }
 
     const hostSize = { width: window.innerWidth, height: window.innerHeight };
     if (hostSize.width <= 0 || hostSize.height <= 0) return;
+    windowVisible.value = true;
 
     const contentSize = fromDesktopHostSize(hostSize, isMiniMode.value);
     if (isMiniMode.value) {
@@ -90,8 +124,7 @@ export function useAppWindowLifecycle(
     unlisteners.push(
       await appWindow.onCloseRequested(async (event) => {
         event.preventDefault();
-        await hideMiniOpacityPanel();
-        await appWindow.hide();
+        await hideWindowToTray();
       }),
     );
 
@@ -117,18 +150,23 @@ export function useAppWindowLifecycle(
     // so re-check reachability every time instead of only at startup.
     unlisteners.push(
       await appWindow.listen(windowShownEventName, () => {
+        if (!windowRestored) return;
+        const visibilityChanged = !windowVisible.value;
+        windowVisible.value = true;
         onWindowShown();
         // Showing the window again re-adds the taskbar button Windows dropped for mini mode.
         void reapplyTaskbarVisibility();
-        void ensureWindowOnScreen().then((moved) => {
-          if (moved) return saveStateNow();
-        });
+        void ensureWindowOnScreen()
+          .catch(() => false)
+          .then((moved) => {
+            if (moved || visibilityChanged) return saveStateNow();
+          });
       }),
     );
 
     unlisteners.push(
       await appWindow.onResized(() => {
-        if (!isSettingsReady.value) return;
+        if (!windowRestored || !isSettingsReady.value) return;
 
         window.clearTimeout(saveWindowSizeTimer);
         saveWindowSizeTimer = window.setTimeout(() => {
@@ -146,6 +184,8 @@ export function useAppWindowLifecycle(
 
   return {
     clearWindowLifecycleTimers,
+    hideWindowToTray,
     registerWindowLifecycle,
+    restoreWindowVisibility,
   };
 }

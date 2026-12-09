@@ -209,6 +209,14 @@ export function resolveVisibleWindowPosition({
   const physicalMargin = Math.round(restoreMargin * scaleFactor);
   const physicalWidth = Math.round(size.width * scaleFactor);
   const physicalHeight = Math.round(size.height * scaleFactor);
+  if (
+    usablePosition &&
+    containingArea &&
+    usablePosition.x + physicalWidth <= targetArea.x + targetArea.width &&
+    usablePosition.y + physicalHeight <= targetArea.y + targetArea.height
+  ) {
+    return usablePosition;
+  }
   const minX = targetArea.x + physicalMargin;
   const minY = targetArea.y + physicalMargin;
   const maxX = Math.max(

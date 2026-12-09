@@ -53,6 +53,7 @@ const windowApiMethods = {
   innerPosition: "core:window:allow-inner-position",
   innerSize: "core:window:allow-inner-size",
   isMinimized: "core:window:allow-is-minimized",
+  isVisible: "core:window:allow-is-visible",
   minimize: "core:window:allow-minimize",
   outerPosition: "core:window:allow-outer-position",
   outerSize: "core:window:allow-outer-size",
