@@ -8,9 +8,12 @@ Build artifacts and verification files are available in [GitHub Releases](https:
 
 ## Unreleased
 
-- The Windows app restores the last main window or mini card and its position at startup. A manual launch shows the window. At Windows sign-in, the app stays in the tray if it was minimized or hidden to the tray.
-
 ## Released
+### v0.10.1
+
+- **Fixed Windows session restore**. PayDance remembers the size and position of the main window and mini card separately and preserves fully visible positions near a screen edge. If the display layout changes, off-screen windows return to a visible area. At Windows sign-in, a previously visible window reopens, while a minimized or hidden window stays in the tray. A manual launch shows the window. Thanks to [@Cheney-0821](https://github.com/Cheney-0821) for reporting, fixing, and testing this issue ([#102](https://github.com/MrBaoboer/PayDance/pull/102)).
+- **Maintenance updates**. Refreshed the npm and Cargo lockfiles and updated compatible Vue, Tauri, build and test components, GitHub Actions, and CI audit tooling.
+
 ### v0.10.0
 
 **This is a major, high-impact update — upgrading is strongly recommended for all users.**

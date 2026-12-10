@@ -50,7 +50,7 @@ CI trims jobs by changed files (`scripts/ci-change-scope.mjs`), and both gates c
 
   ```powershell
   cargo install cargo-audit --version 0.23.0 --locked
-  cargo install cargo-deny --version 0.22.1 --locked
+  cargo install cargo-deny --version 0.22.3 --locked
   ```
 
 - `npm run build:exe` first checks whether `src-tauri/target/release/pay-dance.exe` is still running. A running instance blocks the build from overwriting it; quit from the tray and retry.

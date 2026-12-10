@@ -50,7 +50,7 @@ CI 按改动文件裁剪 job（`scripts/ci-change-scope.mjs`），两个 gate �
 
   ```powershell
   cargo install cargo-audit --version 0.23.0 --locked
-  cargo install cargo-deny --version 0.22.1 --locked
+  cargo install cargo-deny --version 0.22.3 --locked
   ```
 
 - `npm run build:exe` 前会检查 `src-tauri/target/release/pay-dance.exe` 是否仍在运行；运行中会阻止构建覆盖，从托盘退出后重试。
