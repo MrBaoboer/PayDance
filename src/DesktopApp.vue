@@ -222,7 +222,7 @@ onMounted(async () => {
 
   unlisteners.push(
     await appWindow.listen<boolean | null>("before-app-exit", async ({ payload }) => {
-      lifecycle.prepareForExit(payload);
+      if (!lifecycle.prepareForExit(payload)) return;
       try {
         await saveStateNow();
       } finally {

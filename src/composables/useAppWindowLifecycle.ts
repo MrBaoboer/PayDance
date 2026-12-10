@@ -62,21 +62,27 @@ export function useAppWindowLifecycle(
 ) {
   let saveWindowSizeTimer = 0;
   let windowRestored = false;
+  let exiting = false;
 
   const hideWindowToTray = async () => {
     await hideMiniOpacityPanel();
+    if (exiting) return;
     await appWindow.hide();
+    if (exiting) return;
     windowVisible.value = false;
     await saveStateNow();
   };
 
   const restoreWindowVisibility = async (isAutostartLaunch: boolean) => {
-    windowRestored = true;
+    if (exiting) return;
     // The tray can show the native window before the webview finishes loading preferences.
-    const alreadyVisible = await appWindow.isVisible();
+    const alreadyVisible = await appWindow.isVisible().catch(() => false);
+    if (exiting) return;
+    windowRestored = true;
     if (isAutostartLaunch && !alreadyVisible && !windowVisible.value) return;
 
     if (!alreadyVisible) await appWindow.show();
+    if (exiting) return;
     if (!windowVisible.value) {
       windowVisible.value = true;
       await saveStateNow();
@@ -95,7 +101,7 @@ export function useAppWindowLifecycle(
   // Windows resizes a minimized window's client area to nothing before parking it offscreen.
   // Persisting that would silently shrink the saved window size to its minimum, so skip it.
   const persistWindowSize = async () => {
-    if (!(await appWindow.isVisible())) return;
+    if (!(await appWindow.isVisible().catch(() => false))) return;
     const minimized = await isWindowMinimized();
     if (!windowRestored) return;
     if (minimized) {
@@ -185,9 +191,16 @@ export function useAppWindowLifecycle(
   };
 
   const prepareForExit = (visible: boolean | null) => {
+    if (exiting) return false;
+    exiting = true;
+    // The native window starts hidden while loading preferences. A quit during that
+    // interval should keep the saved state unless the user already opened the window.
+    if (visible === true || (windowRestored && visible === false)) {
+      windowVisible.value = visible;
+    }
     windowRestored = false;
     clearWindowLifecycleTimers();
-    if (typeof visible === "boolean") windowVisible.value = visible;
+    return true;
   };
 
   return {

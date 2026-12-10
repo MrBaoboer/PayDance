@@ -133,6 +133,35 @@ describe("desktop session visibility", () => {
     expect(saveStateNow).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps the saved visibility and does not show the window when quitting before startup completes", async () => {
+    const { appWindow, lifecycle, windowVisible } = createLifecycle(true);
+
+    expect(lifecycle.prepareForExit(false)).toBe(true);
+    await lifecycle.restoreWindowVisibility(false);
+
+    expect(windowVisible.value).toBe(true);
+    expect(appWindow.show).not.toHaveBeenCalled();
+  });
+
+  it("does not show the window if quit arrives while startup checks native visibility", async () => {
+    const { appWindow, lifecycle, windowVisible } = createLifecycle(true);
+    let resolveVisibility!: (value: boolean) => void;
+    appWindow.isVisible.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        resolveVisibility = resolve;
+      }),
+    );
+
+    const restoring = lifecycle.restoreWindowVisibility(false);
+    expect(lifecycle.prepareForExit(null)).toBe(true);
+    expect(lifecycle.prepareForExit(false)).toBe(false);
+    resolveVisibility(false);
+    await restoring;
+
+    expect(windowVisible.value).toBe(true);
+    expect(appWindow.show).not.toHaveBeenCalled();
+  });
+
   it("ignores a resize check that finishes after quit has captured the window state", async () => {
     vi.useFakeTimers();
     const { appWindow, lifecycle, resize, saveStateNow, windowVisible } =

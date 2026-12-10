@@ -21,7 +21,7 @@ Use this checklist before releasing the Windows portable build. Record the PayDa
 - [ ] Invalid salary settings show a clear error and do not overwrite the last valid salary configuration; theme, language, and window preferences can still be saved.
 - [ ] Clearing the monthly salary field highlights it and shows "not saved"; entering a valid value clears the hint and the new value survives a restart.
 - [ ] Switching languages updates the dashboard, settings, and validation messages; the language persists after restart.
-- [ ] Enabling autostart launches PayDance after a Windows reboot. Disabling it removes the autostart registration.
+- [ ] Enable autostart and restart Windows. A visible main window or mini card reopens in place. A previously minimized or hidden window stays in the tray, and launching manually shows it. Disabling autostart stops PayDance from starting with Windows.
 
 ## Tray and Single Instance
 
@@ -45,7 +45,7 @@ Use this checklist before releasing the Windows portable build. Record the PayDa
 
 - [ ] Switching light and dark themes causes no obvious white flash, color mismatch, or residue at the window corners, borders, or main panel.
 - [ ] After sleep and resume, today's earnings do not go backward. Time spent asleep during working hours still counts, so a jump forward on resume is expected and is not a failure.
-- [ ] After moving the main and mini windows between monitors and restarting, both windows return to the monitor they were closed on, at the same size and position (a window placed against a screen edge shifts slightly inward so it stays fully visible).
+- [ ] After moving the main and mini windows between monitors and restarting, both windows return to the monitor they were closed on, at the same size and position, including fully visible positions near a work-area edge.
 - [ ] After moving a window to a secondary display, disconnecting it, and relaunching, the window returns to a visible area of the primary display.
 - [ ] At 100%, 150%, and 200% display scaling, the main window, settings, onboarding, mini window, and opacity panel have no overlapping text or clipped controls.
 
