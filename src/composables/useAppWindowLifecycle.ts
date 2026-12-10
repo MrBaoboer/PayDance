@@ -18,6 +18,7 @@ type UnlistenFn = () => void;
 type LifecycleWindow = {
   hide: () => Promise<void>;
   isMinimized?: () => Promise<boolean>;
+  isVisible: () => Promise<boolean>;
   listen: <T>(
     event: string,
     handler: (event: { payload: T }) => void,
@@ -26,6 +27,7 @@ type LifecycleWindow = {
     handler: (event: { preventDefault: () => void }) => Promise<void> | void,
   ) => Promise<UnlistenFn>;
   onResized: (handler: () => void) => Promise<UnlistenFn>;
+  show: () => Promise<void>;
 };
 
 export function useAppWindowLifecycle(
@@ -42,6 +44,7 @@ export function useAppWindowLifecycle(
     reapplyTaskbarVisibility = async () => undefined,
     saveStateNow,
     updateMiniOpacityPercent,
+    windowVisible,
   }: {
     ensureWindowOnScreen?: () => Promise<boolean>;
     hideMiniOpacityPanel?: () => Promise<void>;
@@ -54,9 +57,38 @@ export function useAppWindowLifecycle(
     miniSize: Ref<WindowSize>;
     saveStateNow: () => Promise<void>;
     updateMiniOpacityPercent: (value: number, options?: { commit?: boolean }) => void;
+    windowVisible: Ref<boolean>;
   },
 ) {
   let saveWindowSizeTimer = 0;
+  let windowRestored = false;
+  let exiting = false;
+
+  const hideWindowToTray = async () => {
+    await hideMiniOpacityPanel();
+    if (exiting) return;
+    await appWindow.hide();
+    if (exiting) return;
+    windowVisible.value = false;
+    await saveStateNow();
+  };
+
+  const restoreWindowVisibility = async (isAutostartLaunch: boolean) => {
+    if (exiting) return;
+    // The tray can show the native window before the webview finishes loading preferences.
+    const alreadyVisible = await appWindow.isVisible().catch(() => false);
+    if (exiting) return;
+    windowRestored = true;
+    if (isAutostartLaunch && !alreadyVisible && !windowVisible.value) return;
+
+    if (!alreadyVisible) await appWindow.show();
+    if (exiting) return;
+    if (!windowVisible.value) {
+      windowVisible.value = true;
+      await saveStateNow();
+    }
+    await reapplyTaskbarVisibility();
+  };
 
   const isWindowMinimized = async () => {
     try {
@@ -69,10 +101,20 @@ export function useAppWindowLifecycle(
   // Windows resizes a minimized window's client area to nothing before parking it offscreen.
   // Persisting that would silently shrink the saved window size to its minimum, so skip it.
   const persistWindowSize = async () => {
-    if (await isWindowMinimized()) return;
+    if (!(await appWindow.isVisible().catch(() => false))) return;
+    const minimized = await isWindowMinimized();
+    if (!windowRestored) return;
+    if (minimized) {
+      if (windowVisible.value) {
+        windowVisible.value = false;
+        await saveStateNow();
+      }
+      return;
+    }
 
     const hostSize = { width: window.innerWidth, height: window.innerHeight };
     if (hostSize.width <= 0 || hostSize.height <= 0) return;
+    windowVisible.value = true;
 
     const contentSize = fromDesktopHostSize(hostSize, isMiniMode.value);
     if (isMiniMode.value) {
@@ -90,8 +132,7 @@ export function useAppWindowLifecycle(
     unlisteners.push(
       await appWindow.onCloseRequested(async (event) => {
         event.preventDefault();
-        await hideMiniOpacityPanel();
-        await appWindow.hide();
+        await hideWindowToTray();
       }),
     );
 
@@ -117,18 +158,23 @@ export function useAppWindowLifecycle(
     // so re-check reachability every time instead of only at startup.
     unlisteners.push(
       await appWindow.listen(windowShownEventName, () => {
+        if (exiting || !windowRestored) return;
+        const visibilityChanged = !windowVisible.value;
+        windowVisible.value = true;
         onWindowShown();
         // Showing the window again re-adds the taskbar button Windows dropped for mini mode.
         void reapplyTaskbarVisibility();
-        void ensureWindowOnScreen().then((moved) => {
-          if (moved) return saveStateNow();
-        });
+        void ensureWindowOnScreen()
+          .catch(() => false)
+          .then((moved) => {
+            if (!exiting && (moved || visibilityChanged)) return saveStateNow();
+          });
       }),
     );
 
     unlisteners.push(
       await appWindow.onResized(() => {
-        if (!isSettingsReady.value) return;
+        if (!windowRestored || !isSettingsReady.value) return;
 
         window.clearTimeout(saveWindowSizeTimer);
         saveWindowSizeTimer = window.setTimeout(() => {
@@ -144,8 +190,27 @@ export function useAppWindowLifecycle(
     window.clearTimeout(saveWindowSizeTimer);
   };
 
+  const prepareForExit = (visible: boolean | null) => {
+    if (exiting) return false;
+    exiting = true;
+    // The native window starts hidden while loading preferences. A quit during that
+    // interval should keep the saved state unless the user already opened the window.
+    if (visible === true || (windowRestored && visible === false)) {
+      windowVisible.value = visible;
+    }
+    windowRestored = false;
+    clearWindowLifecycleTimers();
+    return true;
+  };
+
+  const isExiting = () => exiting;
+
   return {
     clearWindowLifecycleTimers,
+    hideWindowToTray,
+    isExiting,
+    prepareForExit,
     registerWindowLifecycle,
+    restoreWindowVisibility,
   };
 }

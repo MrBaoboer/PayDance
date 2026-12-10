@@ -17,7 +17,7 @@ flowchart LR
   Adapters --> Browser["*.web.ts / localStorage"]
   Adapters --> Tauri["Tauri plugins"]
   Desktop --> Window["desktop window logic"]
-  Tauri --> Rust["tray.rs / portable_update.rs"]
+  Tauri --> Rust["tray.rs / autostart.rs / portable_update.rs"]
 ```
 
 - `src/App.vue` uses the Vite `#runtime-app` alias to select the desktop or Web Preview entry point.
@@ -27,6 +27,7 @@ flowchart LR
 - `src/web-preview/` contains the website, browser-side interaction simulation, and section styles.
 - `src/platform/` provides target adapters for settings storage, external links, and updates. Web builds select the `*.web.ts` variants.
 - `src-tauri/src/tray.rs` handles the tray, single-instance wake-up, and main-window destruction.
+- `src-tauri/src/autostart.rs` detects autostart launch flags and migrates legacy Windows `Run` registry entries.
 - `src-tauri/src/portable_update.rs` handles Windows portable updates. `src-tauri/src/lib.rs` only wires plugins, commands, and startup modules.
 
 ## Main Data Flow
@@ -49,7 +50,7 @@ flowchart LR
 | UI copy and translations | `src/i18n/types.ts`, `src/i18n/locales/zh-CN.ts`, `src/i18n/locales/en.ts` | `npm run build:desktop` (`vue-tsc` reports missing keys) |
 | Web Preview page, routing, or styles | `src/web-preview/`, `src/WebPreviewApp.vue`, `index.html`, `en/index.html` | `npm run build:web`, `npm run qa:web-preview` |
 | Tray, single instance, or Rust window events | `src-tauri/src/tray.rs`, `src-tauri/src/lib.rs` | `cargo test --manifest-path src-tauri/Cargo.toml`, focused Vitest |
-| Autostart | `src/lib/autostart.ts`, `src/composables/useAutostart.ts` | `npm test -- autostart` |
+| Autostart | `src/lib/autostart.ts`, `src/composables/useAutostart.ts`, `src-tauri/src/autostart.rs` | `npm test -- autostart`, `cargo test --manifest-path src-tauri/Cargo.toml` |
 | Portable updates and releases | `src/platform/updater.ts`, `src-tauri/src/portable_update.rs`, `.github/workflows/release.yml` | `npm run verify:release` |
 | Dependencies or workflow metadata | `package.json`, `src-tauri/Cargo.toml`, `.github/` | `npm run verify:metadata` |
 

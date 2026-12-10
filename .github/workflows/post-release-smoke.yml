@@ -1,40 +1,106 @@
 name: Post-Release Smoke
 
 on:
-  workflow_run:
-    workflows: ["Release"]
+  release:
     types:
-      - completed
+      - published
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Published release tag to verify, for example v0.10.1"
+        required: true
+        type: string
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: smoke-${{ github.event.workflow_run.id }}
+  group: smoke-${{ github.event.release.tag_name || github.event.inputs.tag || github.run_id }}
   cancel-in-progress: false
 
 jobs:
   smoke:
     name: Verify release assets
-    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.event.release.tag_name }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
       - name: Resolve release tag from workflow artifact
         run: |
-          mkdir -p /tmp/release-artifact /tmp/smoke
-          gh run download "${{ github.event.workflow_run.id }}" \
+          if ! echo "$RELEASE_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$'; then
+            echo "ERROR: invalid RELEASE_TAG: $RELEASE_TAG"
+            exit 1
+          fi
+
+          mkdir -p /tmp/release-artifact /tmp/smoke /tmp/published-meta
+
+          # Read workflowRunId from the published release-manifest.json so smoke verifies
+          # the exact Release workflow run that was actually published (including --from-run).
+          RELEASE_RUN_ID=""
+          if gh release download "$RELEASE_TAG" \
+            --repo ${{ github.repository }} \
+            --pattern release-manifest.json \
+            --dir /tmp/published-meta \
+            --clobber; then
+            RELEASE_RUN_ID=$(jq -r '.workflowRunId // "" | tostring' /tmp/published-meta/release-manifest.json)
+            if [ -n "$RELEASE_RUN_ID" ]; then
+              if ! echo "$RELEASE_RUN_ID" | grep -Eq '^[0-9]+$'; then
+                echo "ERROR: invalid workflowRunId in published release-manifest.json: $RELEASE_RUN_ID"
+                exit 1
+              fi
+              RUN_META=$(gh run view "$RELEASE_RUN_ID" \
+                --repo ${{ github.repository }} \
+                --json workflowName,conclusion)
+              RUN_WORKFLOW=$(echo "$RUN_META" | jq -r '.workflowName // ""')
+              RUN_CONCLUSION=$(echo "$RUN_META" | jq -r '.conclusion // ""')
+              if [ "$RUN_WORKFLOW" != "Release" ] || [ "$RUN_CONCLUSION" != "success" ]; then
+                echo "ERROR: workflowRunId $RELEASE_RUN_ID is not a successful Release run (workflow=$RUN_WORKFLOW, conclusion=$RUN_CONCLUSION)"
+                exit 1
+              fi
+            fi
+          fi
+
+          if [ -z "$RELEASE_RUN_ID" ]; then
+            RELEASE_RUN_ID=$(gh run list \
+              --repo ${{ github.repository }} \
+              --workflow release.yml \
+              --branch "$RELEASE_TAG" \
+              --status success \
+              --limit 1 \
+              --json databaseId \
+              --jq '.[0].databaseId // ""')
+          fi
+
+          if [ -z "$RELEASE_RUN_ID" ]; then
+            git fetch --depth=1 origin "refs/tags/${RELEASE_TAG}"
+            TAG_COMMIT=$(git rev-parse 'FETCH_HEAD^{commit}')
+            RELEASE_RUN_ID=$(gh run list \
+              --repo ${{ github.repository }} \
+              --workflow release.yml \
+              --commit "$TAG_COMMIT" \
+              --status success \
+              --limit 1 \
+              --json databaseId \
+              --jq '.[0].databaseId // ""')
+          fi
+
+          if [ -z "$RELEASE_RUN_ID" ]; then
+            echo "ERROR: no successful Release workflow run found for $RELEASE_TAG"
+            exit 1
+          fi
+
+          gh run download "$RELEASE_RUN_ID" \
             --repo ${{ github.repository }} \
             --name pay-dance-windows-release \
             --dir /tmp/release-artifact
@@ -51,9 +117,14 @@ jobs:
             exit 1
           fi
 
+          if [ "$EXPECTED_TAG" != "$RELEASE_TAG" ]; then
+            echo "ERROR: release manifest tag ($EXPECTED_TAG) does not match published release ($RELEASE_TAG)"
+            exit 1
+          fi
+
           echo "EXPECTED_TAG=$EXPECTED_TAG" >> "$GITHUB_ENV"
           echo "MANIFEST_PATH=$MANIFEST_PATH" >> "$GITHUB_ENV"
-          echo "Resolved expected release tag: $EXPECTED_TAG"
+          echo "Resolved expected release tag: $EXPECTED_TAG (Release run $RELEASE_RUN_ID)"
 
       - name: Fetch expected release info
         id: public_release

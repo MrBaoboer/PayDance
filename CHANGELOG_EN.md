@@ -9,6 +9,12 @@ Build artifacts and verification files are available in [GitHub Releases](https:
 ## Unreleased
 
 ## Released
+### v0.10.1
+
+- **Restore window visibility accurately across restarts and autostart**: PayDance now remembers whether the desktop window was visible and distinguishes Windows sign-in autostart from a manual launch. A visible main window or mini card reopens in place after reboot; a window left minimized or hidden in the tray stays quietly in the tray at sign-in (and duplicate autostart launches will not pop it open); launching manually always reveals the last window. Existing Windows autostart entries for the current executable are probed read-only first and migrated automatically on demand without touching Task Manager's independent StartupApproved state. Thanks to [@Cheney-0821](https://github.com/Cheney-0821) for proposing, implementing, and reboot-testing this fix ([#102](https://github.com/MrBaoboer/PayDance/pull/102)).
+- **Preserve flush edge placements and remove startup flicker**: Saved positions are now checked against the visible window surface (accounting for the frameless transparent shadow gutter and 1px rounding slack at fractional DPI scales such as 125% and 150%), so windows placed flush against screen corners stay in place across restarts while off-screen windows after display layout changes still recover into view. The main window finishes applying theme, window mode, size, and position before showing, eliminating startup jumps and theme flashes; also fixed tray-quit state races right after taskbar restore and during early startup initialization.
+- **Security fixes, release pipeline, and dependency maintenance**: Updated `serde_json` in `Cargo.lock` to `1.0.157` to resolve three upstream advisories (`RUSTSEC-2026-0649`, `RUSTSEC-2026-0650`, `RUSTSEC-2026-0659`) and remove the yanked crate warning; refreshed compatible frontend, Rust/Tauri 2.13.0, Vite 8.4.2 (dropping the deprecated `runner` config loader flag), GitHub Actions, and `cargo-deny 0.22.3` audit dependencies; updated the release pipeline so CI builds and signs artifacts with read-only permissions while `npm run release:publish` creates the draft and publishes under the maintainer's own GitHub account, triggering Post-Release Smoke on `release: published`.
+
 ### v0.10.0
 
 **This is a major, high-impact update — upgrading is strongly recommended for all users.**

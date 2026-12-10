@@ -112,6 +112,32 @@ describe("verification scripts", () => {
     expect(releaseWorkflowScript).toContain('watchWorkflow("Post-Release Smoke"');
     expect(releaseWorkflowScript).toContain("release-manifest.json");
     expect(releaseWorkflowScript).toContain("assertTagDoesNotExist");
+    expect(releaseWorkflowScript).toContain("assertSuccessfulReleaseRun");
+    expect(releaseWorkflowScript).toContain("assertNoExistingRelease");
+    expect(releaseWorkflowScript).toContain("assertOnlyOwnedReleaseExists");
+    expect(releaseWorkflowScript).toContain("deleteOwnedDraftById");
+    expect(releaseWorkflowScript).toContain("{ dryRun: options.dryRun }");
+    expect(releaseWorkflowScript).toContain("manifest.workflowRunId");
+    expect(releaseWorkflowScript).toContain('draft: false, make_latest: "true"');
+    expect(releaseWorkflowScript).toContain("--from-run");
+    expect(releaseWorkflowScript).toContain('endsWith("[bot]")');
+    // Cleanup must target only an explicit owned Release ID, never delete by tag name.
+    expect(releaseWorkflowScript).not.toContain('"release", "delete"');
+    const publishFn = releaseWorkflowScript.slice(
+      releaseWorkflowScript.indexOf(
+        "export async function createAndPublishReleaseFromRun",
+      ),
+      releaseWorkflowScript.indexOf("async function main()"),
+    );
+    expect(publishFn.indexOf("assertSuccessfulReleaseRun(")).toBeGreaterThan(-1);
+    expect(publishFn.indexOf("assertSuccessfulReleaseRun(")).toBeLessThan(
+      publishFn.indexOf("assertNoExistingRelease("),
+    );
+    expect(publishFn.indexOf("assertNoExistingRelease(")).toBeLessThan(
+      publishFn.indexOf('"POST"'),
+    );
+    expect(publishFn.indexOf("if (dryRun)")).toBeGreaterThan(-1);
+    expect(publishFn.indexOf("if (dryRun)")).toBeLessThan(publishFn.indexOf('"POST"'));
 
     expect(readRoot("docs/MAINTENANCE.md")).toContain("npm run push:main");
     expect(readRoot("docs/MAINTENANCE_EN.md")).toContain("npm run push:main");

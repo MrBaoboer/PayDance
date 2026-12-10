@@ -195,9 +195,13 @@ fn dispatch_tray_action(window: &WebviewWindow, action: TrayAction) {
             let _ = window.emit(TRAY_TOGGLE_ALWAYS_ON_TOP_EVENT, ());
         }
         TrayAction::Quit => {
+            let window_visible = window
+                .is_visible()
+                .and_then(|visible| window.is_minimized().map(|minimized| visible && !minimized))
+                .ok();
             hide_mini_opacity_window(window.app_handle());
             let _ = window.hide();
-            let _ = window.emit("before-app-exit", ());
+            let _ = window.emit("before-app-exit", window_visible);
             schedule_quit_fallback(window.app_handle().clone());
         }
     }

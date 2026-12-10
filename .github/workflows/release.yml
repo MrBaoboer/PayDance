@@ -23,7 +23,7 @@ on:
 
 permissions:
   actions: read
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
@@ -83,13 +83,13 @@ jobs:
           Write-Host "CI passed for $commitSha."
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: npm
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -297,6 +297,7 @@ jobs:
             tag = "${{ env.RELEASE_TAG }}"
             version = $version
             commit = (git rev-parse HEAD).Trim()
+            workflowRunId = "${{ github.run_id }}"
             generatedAt = (Get-Date).ToUniversalTime().ToString("o")
             assets = [ordered]@{
               executable = [ordered]@{
@@ -339,38 +340,18 @@ jobs:
             release-assets/paydance-exe-smoke-report.json
             release-assets/pay-dance-sbom.spdx.json
             release-assets/release-manifest.json
+            release-notes.md
           if-no-files-found: error
 
-      # The release is created as a draft and published only after every asset is uploaded:
-      # a non-draft release becomes /releases/latest immediately, so updater clients and the
-      # download links would 404 while the uploads were still running.
-      - name: Create draft GitHub Release
-        if: (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && env.DRY_RUN != 'true'
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
-        with:
-          name: 薪跳 PayDance ${{ env.RELEASE_TAG }}
-          tag_name: ${{ env.RELEASE_TAG }}
-          body_path: release-notes.md
-          draft: true
-          fail_on_unmatched_files: true
-          files: |
-            release-assets/pay-dance-v*-windows-x64.exe
-            release-assets/pay-dance-v*-windows-x64.exe.sha256
-            release-assets/pay-dance-v*-windows-x64.exe.sig
-            release-assets/latest.json
-            release-assets/pay-dance-sbom.spdx.json
-            release-assets/release-manifest.json
-
-      - name: Publish GitHub Release
-        if: (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && env.DRY_RUN != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release edit "$env:RELEASE_TAG" --repo "${{ github.repository }}" --draft=false --latest
-        shell: pwsh
-
-      - name: Dry run summary
-        if: env.DRY_RUN == 'true'
+      # GitHub Releases are created as a draft and published under the maintainer's own
+      # GitHub account by `scripts/release-workflow.mjs` so the release author and public
+      # timeline event belong to the maintainer rather than `github-actions[bot]`.
+      - name: Release artifact summary
         shell: pwsh
         run: |
-          Write-Host "=== DRY RUN — no GitHub Release was created ==="
-          Write-Host "Artifacts were uploaded. Download them from the Actions run summary to verify."
+          if ($env:DRY_RUN -eq "true") {
+            Write-Host "=== DRY RUN — artifacts uploaded for verification only ==="
+            exit 0
+          }
+          Write-Host "=== Signed release artifacts uploaded for ${{ env.RELEASE_TAG }} ==="
+          Write-Host "Publish the GitHub Release under the maintainer account via npm run release:publish."

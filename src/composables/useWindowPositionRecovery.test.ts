@@ -144,6 +144,24 @@ describe("useWindowPositionRecovery", () => {
 
     expect(appWindow.setPosition.mock.calls[0]?.[0]).toMatchObject({ x: 80, y: 80 });
   });
+
+  it("preserves a flush bottom-right mini card whose transparent shadow overhangs the work area", async () => {
+    const appWindow = createWindow();
+    const miniPosition = ref({ x: 1_738, y: 982 });
+    const { restoreWindowPosition } = useWindowPositionRecovery({
+      appWindow,
+      fullSize: ref({ height: 460, width: 480 }),
+      isMiniMode: ref(true),
+      mainPosition: ref({ x: 120, y: 160 }),
+      miniPosition,
+      miniSize: ref({ height: 54, width: 176 }),
+    });
+
+    await restoreWindowPosition();
+
+    expect(appWindow.setPosition.mock.calls[0]?.[0]).toMatchObject({ x: 1_738, y: 982 });
+    expect(miniPosition.value).toEqual({ x: 1_738, y: 982 });
+  });
 });
 
 // A full-screen game minimizes the app; Windows reports (-32000, -32000) through onMoved and

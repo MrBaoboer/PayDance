@@ -50,7 +50,7 @@ CI 按改动文件裁剪 job（`scripts/ci-change-scope.mjs`），两个 gate �
 
   ```powershell
   cargo install cargo-audit --version 0.23.0 --locked
-  cargo install cargo-deny --version 0.22.1 --locked
+  cargo install cargo-deny --version 0.22.3 --locked
   ```
 
 - `npm run build:exe` 前会检查 `src-tauri/target/release/pay-dance.exe` 是否仍在运行；运行中会阻止构建覆盖，从托盘退出后重试。
@@ -61,10 +61,10 @@ CI 按改动文件裁剪 job（`scripts/ci-change-scope.mjs`），两个 gate �
 2. 在 `CHANGELOG.md` 和 `CHANGELOG_EN.md` 中把 `## Unreleased` 收进 `### vX.Y.Z`；Release 正文由 `scripts/extract-release-notes.mjs` 从中文 CHANGELOG 的对应小节生成。
 3. 运行 `npm run verify:release`（含 npm audit 与 Rust 的 fmt、clippy、test、audit、deny），完成 [Web Preview QA](web-preview-qa.md) 和[桌面端冒烟清单](desktop-smoke-checklist.md)中发布前的章节。
 4. `npm run push:main`，等 CI 与 CodeQL 通过。
-5. `npm run release:publish`：校验分支、工作区、远端同步、版本与 CHANGELOG 小节、tag 未存在和 CI 结论，然后创建并推送附注 tag `v<版本>`，等待 Release 与 Post-Release Smoke 工作流，最后核对 Release 资产齐全。`--dry-run` 只做本地检查。Release 失败时脚本会删除本地与远端 tag，修好后用同一版本号重跑；若草稿 Release 已经建出来，先 `gh release delete v<版本> --yes`。
+5. `npm run release:publish`：校验分支、工作区、远端同步、版本与 CHANGELOG 小节、tag 未存在和 CI 结论，然后创建并推送附注 tag `v<版本>`，等待 `Release` 工作流在 `windows-2025` 构建签名并产出完整资产，再由维护者本机 `gh` 账号下载签名资产、先建草稿传齐 6 个文件并校验后再公开发布（确保 Release 作者与 GitHub 动态时间线归属维护者本人），最后等待 `Post-Release Smoke` 通过并核对公开 Release 资产。`--dry-run` 只做本地检查；若上传阶段因网络中断，可用 `--from-run <runId>` 直接复用已完成构建的 CI 产物重试发布而无需重新编译。`Release` 失败时脚本会删除本地与远端 tag，修好后用同一版本号重跑。
 6. 发布后按冒烟清单的“便携版更新”一节，用上一版 EXE 升级到新版本。
 
-Release workflow 在 `windows-2025` 上构建便携 EXE，先以草稿创建 Release、传齐资产后再发布，避免 `/releases/latest` 指向资产还没传完的版本；便携 EXE 只有一份，命名为 `pay-dance-v<版本>-windows-x64.exe`，附带 `.sha256`、updater 签名 `.sig`、`latest.json`、SPDX SBOM、`scripts/smoke-windows-exe.ps1` 生成的自动冒烟报告和 `release-manifest.json`；Post-Release Smoke 下载已发布的资产，复核哈希、清单、下载链接，并拒绝带第二个 `.exe` 的 Release。
+`Release` workflow 以只读权限在 `windows-2025` 上构建便携 EXE 并上传带签名的构建产物（含唯一的 `pay-dance-v<版本>-windows-x64.exe`、`.sha256`、updater 签名 `.sig`、`latest.json`、SPDX SBOM、`scripts/smoke-windows-exe.ps1` 自动冒烟报告、`release-manifest.json` 与 `release-notes.md`）；`scripts/release-workflow.mjs` 负责以维护者本人身份先建草稿、传齐资产再公开发布，避免 `/releases/latest` 指向资产还没传完的版本，同时在 GitHub Release 公开后自动触发 `Post-Release Smoke` 下载已发布资产，复核哈希、清单、下载链接并拒绝带第二个 `.exe` 的 Release。
 
 ### 发布链路不变量
 

@@ -61,7 +61,7 @@ describe("desktop window chrome", () => {
     expect(trayRs).toContain('.text("show"');
   });
 
-  it("hides immediately and delegates process exit with a safety fallback when tray quit is selected", () => {
+  it("captures visibility before hiding and delegates process exit with a safety fallback", () => {
     const quitBranch = trayRs.slice(
       trayRs.indexOf("TrayAction::Quit => {"),
       trayRs.indexOf("\n        }\n    }\n}", trayRs.indexOf("TrayAction::Quit => {")),
@@ -69,7 +69,15 @@ describe("desktop window chrome", () => {
 
     expect(quitBranch).toContain("hide_mini_opacity_window");
     expect(quitBranch).toContain("window.hide()");
-    expect(quitBranch).toContain('window.emit("before-app-exit", ())');
+    expect(quitBranch).toContain(".is_visible()");
+    expect(quitBranch).toContain("window.is_minimized()");
+    expect(quitBranch.indexOf(".is_visible()")).toBeLessThan(
+      quitBranch.indexOf("window.hide()"),
+    );
+    expect(quitBranch.indexOf("window.is_minimized()")).toBeLessThan(
+      quitBranch.indexOf("window.hide()"),
+    );
+    expect(quitBranch).toContain('window.emit("before-app-exit", window_visible)');
     expect(quitBranch).toContain("schedule_quit_fallback");
     expect(trayRs).toContain('CheckMenuItemBuilder::with_id("toggle_mini"');
     expect(trayRs).toContain('CheckMenuItemBuilder::with_id("toggle_top"');
@@ -90,7 +98,12 @@ describe("desktop window chrome", () => {
       resolve(tauriDir, "..", "src", "DesktopApp.vue"),
       "utf8",
     );
-    expect(desktopApp).toContain('@close="appWindow.hide()"');
+    expect(desktopApp).toContain('@close="lifecycle.hideWindowToTray"');
+    const windowLifecycle = readFileSync(
+      resolve(tauriDir, "..", "src", "composables", "useAppWindowLifecycle.ts"),
+      "utf8",
+    );
+    expect(windowLifecycle).toContain("await appWindow.hide()");
     expect(desktopApp).not.toContain("appWindow.close()");
     expect(defaultCapability.permissions).not.toContain("core:window:allow-close");
   });

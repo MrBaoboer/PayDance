@@ -15,6 +15,13 @@ export type WindowPosition = {
   y: number;
 };
 
+export type WindowShadowInset = {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+};
+
 export type WindowWorkArea = WindowPosition &
   WindowSize & {
     scaleFactor?: number;
@@ -32,21 +39,30 @@ export const fullWindowSize: WindowSize = { width: 480, height: 460 };
 export const fullWindowMinSize: WindowSize = { width: 430, height: 410 };
 export const miniDefaultSize: WindowSize = { width: 176, height: 54 };
 export const miniMinSize: WindowSize = { width: 148, height: 44 };
-export const desktopWindowShadowInset = {
+export const desktopWindowShadowInset: WindowShadowInset = {
   top: 10,
   right: 16,
   bottom: 20,
   left: 16,
-} as const;
-export const miniWindowShadowInset = {
+};
+export const miniWindowShadowInset: WindowShadowInset = {
   top: 4,
   right: 6,
   bottom: 8,
   left: 6,
-} as const;
+};
+const zeroShadowInset: WindowShadowInset = {
+  top: 0,
+  right: 0,
+  bottom: 0,
+  left: 0,
+};
+
+export const getDesktopWindowShadowInset = (isMiniMode: boolean): WindowShadowInset =>
+  isMiniMode ? miniWindowShadowInset : desktopWindowShadowInset;
 
 export const toDesktopHostSize = (size: WindowSize, isMiniMode: boolean): WindowSize => {
-  const inset = isMiniMode ? miniWindowShadowInset : desktopWindowShadowInset;
+  const inset = getDesktopWindowShadowInset(isMiniMode);
   return {
     width: size.width + inset.left + inset.right,
     height: size.height + inset.top + inset.bottom,
@@ -57,7 +73,7 @@ export const fromDesktopHostSize = (
   size: WindowSize,
   isMiniMode: boolean,
 ): WindowSize => {
-  const inset = isMiniMode ? miniWindowShadowInset : desktopWindowShadowInset;
+  const inset = getDesktopWindowShadowInset(isMiniMode);
   return {
     width: size.width - inset.left - inset.right,
     height: size.height - inset.top - inset.bottom,
@@ -166,16 +182,90 @@ const resolveOverlapArea = (
   return overlapWidth * overlapHeight;
 };
 
+const resolveVisibleOrigin = (
+  workArea: WindowWorkArea,
+  position: WindowPosition,
+  shadowInset: WindowShadowInset,
+): WindowPosition => {
+  const scaleFactor = resolveScaleFactor(workArea);
+  return {
+    x: position.x + Math.round(shadowInset.left * scaleFactor),
+    y: position.y + Math.round(shadowInset.top * scaleFactor),
+  };
+};
+
+const fitsVisibleSurfaceInWorkArea = (
+  workArea: WindowWorkArea,
+  position: WindowPosition,
+  size: WindowSize,
+  shadowInset: WindowShadowInset,
+) => {
+  const scaleFactor = resolveScaleFactor(workArea);
+  const physicalWidth = Math.round(size.width * scaleFactor);
+  const physicalHeight = Math.round(size.height * scaleFactor);
+  const physicalInsetLeft = Math.round(shadowInset.left * scaleFactor);
+  const physicalInsetTop = Math.round(shadowInset.top * scaleFactor);
+  const physicalInsetRight = Math.round(shadowInset.right * scaleFactor);
+  const physicalInsetBottom = Math.round(shadowInset.bottom * scaleFactor);
+  // Allow 1px rounding slack on fractional DPI scales (e.g. 125%, 150%) where DWM's
+  // physical window rect can differ by 1px from Math.round(logicalSize * scaleFactor).
+  const edgeTolerance = Number.isInteger(scaleFactor) ? 0 : 1;
+
+  return (
+    position.x + physicalInsetLeft >= workArea.x - edgeTolerance &&
+    position.y + physicalInsetTop >= workArea.y - edgeTolerance &&
+    position.x + physicalWidth - physicalInsetRight <=
+      workArea.x + workArea.width + edgeTolerance &&
+    position.y + physicalHeight - physicalInsetBottom <=
+      workArea.y + workArea.height + edgeTolerance
+  );
+};
+
+const resolveVisibleOverlapRatio = (
+  workArea: WindowWorkArea,
+  position: WindowPosition,
+  size: WindowSize,
+  shadowInset: WindowShadowInset,
+) => {
+  const scaleFactor = resolveScaleFactor(workArea);
+  const physicalWidth = Math.round(size.width * scaleFactor);
+  const physicalHeight = Math.round(size.height * scaleFactor);
+  const visibleLeft = position.x + Math.round(shadowInset.left * scaleFactor);
+  const visibleTop = position.y + Math.round(shadowInset.top * scaleFactor);
+  const visibleRight =
+    position.x + physicalWidth - Math.round(shadowInset.right * scaleFactor);
+  const visibleBottom =
+    position.y + physicalHeight - Math.round(shadowInset.bottom * scaleFactor);
+  const visibleWidth = visibleRight - visibleLeft;
+  const visibleHeight = visibleBottom - visibleTop;
+  if (visibleWidth <= 0 || visibleHeight <= 0) return 0;
+
+  const overlapWidth = Math.max(
+    0,
+    Math.min(visibleRight, workArea.x + workArea.width) -
+      Math.max(visibleLeft, workArea.x),
+  );
+  const overlapHeight = Math.max(
+    0,
+    Math.min(visibleBottom, workArea.y + workArea.height) -
+      Math.max(visibleTop, workArea.y),
+  );
+
+  return (overlapWidth * overlapHeight) / (visibleWidth * visibleHeight);
+};
+
 export function resolveVisibleWindowPosition({
   fallbackPosition,
   position,
   restoreMargin = defaultRestoreMargin,
+  shadowInset = zeroShadowInset,
   size,
   workAreas,
 }: {
   fallbackPosition: WindowPosition;
   position: WindowPosition | undefined;
   restoreMargin?: number;
+  shadowInset?: WindowShadowInset;
   size: WindowSize;
   workAreas: WindowWorkArea[];
 }): WindowPosition | undefined {
@@ -188,21 +278,42 @@ export function resolveVisibleWindowPosition({
   const primaryArea = workAreas[0];
   if (!primaryArea) return usablePosition ?? fallbackPosition;
 
-  const containingArea = usablePosition
-    ? workAreas.find((workArea) => containsPoint(workArea, usablePosition))
-    : undefined;
+  // Check full visible containment across every monitor first so mixed-DPI seams never
+  // misclassify a flush window on a high-DPI secondary display onto a lower-DPI neighbor.
+  if (
+    usablePosition &&
+    workAreas.some((workArea) =>
+      fitsVisibleSurfaceInWorkArea(workArea, usablePosition, size, shadowInset),
+    )
+  ) {
+    return usablePosition;
+  }
+
   const overlappingAreas = usablePosition
     ? workAreas
         .map((workArea) => ({
-          overlapArea: resolveOverlapArea(workArea, usablePosition, size),
+          overlapRatio: resolveVisibleOverlapRatio(
+            workArea,
+            usablePosition,
+            size,
+            shadowInset,
+          ),
           workArea,
         }))
-        .filter(({ overlapArea }) => overlapArea > 0)
-        .sort((left, right) => right.overlapArea - left.overlapArea)
+        .filter(({ overlapRatio }) => overlapRatio > 0)
+        .sort((left, right) => right.overlapRatio - left.overlapRatio)
     : [];
-  const targetArea = containingArea ?? overlappingAreas[0]?.workArea ?? primaryArea;
+  const containingArea = usablePosition
+    ? workAreas.find((workArea) =>
+        containsPoint(
+          workArea,
+          resolveVisibleOrigin(workArea, usablePosition, shadowInset),
+        ),
+      )
+    : undefined;
+  const targetArea = overlappingAreas[0]?.workArea ?? containingArea ?? primaryArea;
   const targetPosition =
-    usablePosition && (containingArea || overlappingAreas.length > 0)
+    usablePosition && (overlappingAreas.length > 0 || containingArea)
       ? usablePosition
       : fallbackPosition;
   const scaleFactor = resolveScaleFactor(targetArea);

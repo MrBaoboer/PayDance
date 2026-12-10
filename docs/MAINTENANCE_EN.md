@@ -50,7 +50,7 @@ CI trims jobs by changed files (`scripts/ci-change-scope.mjs`), and both gates c
 
   ```powershell
   cargo install cargo-audit --version 0.23.0 --locked
-  cargo install cargo-deny --version 0.22.1 --locked
+  cargo install cargo-deny --version 0.22.3 --locked
   ```
 
 - `npm run build:exe` first checks whether `src-tauri/target/release/pay-dance.exe` is still running. A running instance blocks the build from overwriting it; quit from the tray and retry.
@@ -61,10 +61,10 @@ CI trims jobs by changed files (`scripts/ci-change-scope.mjs`), and both gates c
 2. In `CHANGELOG.md` and `CHANGELOG_EN.md`, move `## Unreleased` into `### vX.Y.Z`. `scripts/extract-release-notes.mjs` builds the GitHub Release body from that section of the Chinese changelog.
 3. Run `npm run verify:release` (includes npm audit and Rust fmt, clippy, test, audit, and deny), then complete [Web Preview QA](web-preview-qa_EN.md) and the pre-release sections of the [desktop smoke checklist](desktop-smoke-checklist_EN.md).
 4. `npm run push:main`, then wait for CI and CodeQL.
-5. `npm run release:publish`: it checks the branch, worktree, sync with origin, version and changelog section, that the tag does not exist yet, and the CI results; then creates and pushes the annotated tag `v<version>`, waits for the Release and Post-Release Smoke workflows, and verifies that every Release asset is present. `--dry-run` runs the local checks only. When the Release workflow fails, the script deletes the local and remote tag so the fix can ship under the same version; if a draft release was already created, run `gh release delete v<version> --yes` first.
+5. `npm run release:publish`: checks the branch, worktree, sync with origin, version and changelog section, that the tag does not exist yet, and CI results; creates and pushes annotated tag `v<version>`, waits for the `Release` workflow to build and sign the artifacts on `windows-2025`, then downloads those artifacts locally, creates an owned draft GitHub Release with all 6 assets under the maintainer's own `gh` account, verifies them by release ID, publishes that draft release as latest (so both the Release author and public GitHub feed belong to the maintainer), and waits for `Post-Release Smoke` before verifying the published assets. `--dry-run` runs read-only checks only, and `--from-run <runId>` verifies and publishes from an existing successful `Release` run without rebuilding. When `Release` fails, the script deletes the local and remote tag so the fix can ship under the same version.
 6. After publishing, run the "Portable Update" section of the smoke checklist: update from the previous release's EXE to the new version.
 
-The Release workflow builds the portable EXE on `windows-2025`, creates the Release as a draft, and publishes it only after every asset is uploaded, so `/releases/latest` never points at a half-uploaded release. There is exactly one portable EXE, named `pay-dance-v<version>-windows-x64.exe`, with its `.sha256`, the updater signature `.sig`, `latest.json`, an SPDX SBOM, the automated smoke report from `scripts/smoke-windows-exe.ps1`, and `release-manifest.json`. Post-Release Smoke downloads the published assets, re-checks hashes, manifests and download links, and rejects a Release that carries a second `.exe`.
+The `Release` workflow runs with read-only permissions on `windows-2025` to build and sign the portable EXE and upload the release artifact bundle (the single `pay-dance-v<version>-windows-x64.exe`, `.sha256`, updater signature `.sig`, `latest.json`, SPDX SBOM, `scripts/smoke-windows-exe.ps1` report, `release-manifest.json`, and `release-notes.md`). `scripts/release-workflow.mjs` creates the draft and publishes it under the maintainer's own GitHub account only after every asset is uploaded, preventing `/releases/latest` from ever exposing a half-uploaded release and triggering `Post-Release Smoke` automatically on `release: published` to verify hashes, manifests, download links, and the single-EXE rule.
 
 ### Release Chain Invariants
 

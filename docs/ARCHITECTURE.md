@@ -17,7 +17,7 @@ flowchart LR
   Adapters --> Browser["*.web.ts / localStorage"]
   Adapters --> Tauri["Tauri 插件"]
   Desktop --> Window["桌面窗口逻辑"]
-  Tauri --> Rust["tray.rs / portable_update.rs"]
+  Tauri --> Rust["tray.rs / autostart.rs / portable_update.rs"]
 ```
 
 - `src/App.vue` 通过 Vite 别名 `#runtime-app` 选择桌面端或 Web Preview 入口。
@@ -27,6 +27,7 @@ flowchart LR
 - `src/web-preview/` 包含官网页面、浏览器内交互模拟和分区样式。
 - `src/platform/` 提供设置存储、链接打开和更新检查的目标适配器；Web 构建选用 `*.web.ts`。
 - `src-tauri/src/tray.rs` 负责托盘、单实例唤起和主窗口销毁处理。
+- `src-tauri/src/autostart.rs` 负责区分开机自启参数与 Windows 旧自启注册表项迁移。
 - `src-tauri/src/portable_update.rs` 负责 Windows 便携版更新；`src-tauri/src/lib.rs` 只装配插件、命令和启动模块。
 
 ## 主要数据流
@@ -49,7 +50,7 @@ flowchart LR
 | 界面文案与翻译 | `src/i18n/types.ts`、`src/i18n/locales/zh-CN.ts`、`src/i18n/locales/en.ts` | `npm run build:desktop`（缺键由 `vue-tsc` 报出） |
 | Web Preview 页面、路由或样式 | `src/web-preview/`、`src/WebPreviewApp.vue`、`index.html`、`en/index.html` | `npm run build:web`、`npm run qa:web-preview` |
 | 托盘、单实例或 Rust 窗口事件 | `src-tauri/src/tray.rs`、`src-tauri/src/lib.rs` | `cargo test --manifest-path src-tauri/Cargo.toml`、相关 Vitest |
-| 自启动 | `src/lib/autostart.ts`、`src/composables/useAutostart.ts` | `npm test -- autostart` |
+| 自启动 | `src/lib/autostart.ts`、`src/composables/useAutostart.ts`、`src-tauri/src/autostart.rs` | `npm test -- autostart`、`cargo test --manifest-path src-tauri/Cargo.toml` |
 | 便携版更新与发布 | `src/platform/updater.ts`、`src-tauri/src/portable_update.rs`、`.github/workflows/release.yml` | `npm run verify:release` |
 | 依赖或工作流元数据 | `package.json`、`src-tauri/Cargo.toml`、`.github/` | `npm run verify:metadata` |
 

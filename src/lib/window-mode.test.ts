@@ -8,11 +8,13 @@ import { settingsSchemaVersion } from "./settings-migration";
 import {
   currentSettingsSchemaVersion,
   defaultMiniOpacityPercent,
+  desktopWindowShadowInset,
   fullWindowMinSize,
   maxMiniOpacityPercent,
   miniDefaultSize,
   miniMinSize,
   minMiniOpacityPercent,
+  miniWindowShadowInset,
   fullWindowSize,
   isUsableWindowPosition,
   isWindowPositionVisible,
@@ -25,6 +27,7 @@ import {
   resolveVisibleWindowPosition,
   resolveWindowPreferences,
   sanitizeWindowPosition,
+  toDesktopHostSize,
   windowSettingsSchemaVersion,
 } from "./window-mode";
 
@@ -131,6 +134,99 @@ describe("window mode preferences", () => {
         workAreas: [{ x: 0, y: 0, width: 1_920, height: 1_080 }],
       }),
     ).toEqual({ x: 1_424, y: 120 });
+  });
+
+  it("preserves a fully visible card next to the bottom-right edge", () => {
+    const position = { x: 1_730, y: 964 };
+    expect(
+      resolveVisibleWindowPosition({
+        fallbackPosition: { x: 80, y: 80 },
+        position,
+        size: { width: 188, height: 66 },
+        workAreas: [{ x: 0, y: 0, width: 1_920, height: 1_032 }],
+      }),
+    ).toEqual(position);
+  });
+
+  it("preserves a card flush against screen corners even when its transparent shadow gutter overhangs", () => {
+    const workAreas = [{ x: 0, y: 0, width: 1_920, height: 1_032, scaleFactor: 1 }];
+    // Mini card visible area [1744..1920] x [978..1032]: transparent shadow extends 6px right and 8px down.
+    const bottomRightMini = { x: 1_738, y: 974 };
+    expect(
+      resolveVisibleWindowPosition({
+        fallbackPosition: { x: 80, y: 80 },
+        position: bottomRightMini,
+        shadowInset: miniWindowShadowInset,
+        size: toDesktopHostSize(miniDefaultSize, true),
+        workAreas,
+      }),
+    ).toEqual(bottomRightMini);
+
+    // Main window visible area [0..480] x [0..460]: transparent shadow extends -16px left and -10px up.
+    const topLeftMain = { x: -16, y: -10 };
+    expect(
+      resolveVisibleWindowPosition({
+        fallbackPosition: { x: 80, y: 80 },
+        position: topLeftMain,
+        shadowInset: desktopWindowShadowInset,
+        size: toDesktopHostSize(fullWindowSize, false),
+        workAreas,
+      }),
+    ).toEqual(topLeftMain);
+  });
+
+  it("tolerates 1px rounding slack at fractional DPI scales for flush edge placement", () => {
+    // At 125% DPI, mini host height 66 * 1.25 = 82.5 -> Math.round = 83, bottom inset 8 * 1.25 = 10.
+    // If DWM places a flush card using 82px height, y = 1032 - (82 - 10) = 960 -> 960 + 83 - 10 = 1033 (1px slack).
+    const flushMini125 = { x: 1_693, y: 960 };
+    expect(
+      resolveVisibleWindowPosition({
+        fallbackPosition: { x: 80, y: 80 },
+        position: flushMini125,
+        shadowInset: miniWindowShadowInset,
+        size: toDesktopHostSize(miniDefaultSize, true),
+        workAreas: [{ x: 0, y: 0, width: 1_920, height: 1_032, scaleFactor: 1.25 }],
+      }),
+    ).toEqual(flushMini125);
+  });
+
+  it("preserves a flush main window on a 200% right monitor next to a 100% left monitor regardless of monitor order", () => {
+    const left100 = { x: 0, y: 0, width: 1_920, height: 1_080, scaleFactor: 1 };
+    const right200 = { x: 1_920, y: 0, width: 3_840, height: 2_160, scaleFactor: 2 };
+    // Main window flush against the left edge of the 200% right monitor: 1920 - 16 * 2 = 1888.
+    const flushRightMain = { x: 1_888, y: 100 };
+    const hostSize = toDesktopHostSize(fullWindowSize, false);
+
+    expect(
+      resolveVisibleWindowPosition({
+        fallbackPosition: { x: 80, y: 80 },
+        position: flushRightMain,
+        shadowInset: desktopWindowShadowInset,
+        size: hostSize,
+        workAreas: [left100, right200],
+      }),
+    ).toEqual(flushRightMain);
+
+    expect(
+      resolveVisibleWindowPosition({
+        fallbackPosition: { x: 80, y: 80 },
+        position: flushRightMain,
+        shadowInset: desktopWindowShadowInset,
+        size: hostSize,
+        workAreas: [right200, left100],
+      }),
+    ).toEqual(flushRightMain);
+
+    // If the same window overflows vertically on the right monitor, clamp on the right monitor
+    // rather than yanking it back onto the 100% left monitor.
+    const clamped = resolveVisibleWindowPosition({
+      fallbackPosition: { x: 80, y: 80 },
+      position: { x: 1_888, y: 1_900 },
+      shadowInset: desktopWindowShadowInset,
+      size: hostSize,
+      workAreas: [left100, right200],
+    });
+    expect(clamped?.x).toBeGreaterThanOrEqual(right200.x);
   });
 
   it("preserves a saved position on a secondary monitor to the left", () => {
