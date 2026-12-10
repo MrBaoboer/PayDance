@@ -45,7 +45,7 @@ Use this checklist before releasing the Windows portable build. Record the PayDa
 
 - [ ] Switching light and dark themes causes no obvious white flash, color mismatch, or residue at the window corners, borders, or main panel.
 - [ ] After sleep and resume, today's earnings do not go backward. Time spent asleep during working hours still counts, so a jump forward on resume is expected and is not a failure.
-- [ ] After moving the main and mini windows between monitors and restarting, both windows return to the monitor they were closed on, at the same size and position, including fully visible positions near a work-area edge.
+- [ ] After moving the main and mini windows between monitors and restarting, both windows return to the monitor they were closed on, at the same size and position, including positions flush against a work-area corner or edge (even when the transparent shadow gutter overhangs).
 - [ ] After moving a window to a secondary display, disconnecting it, and relaunching, the window returns to a visible area of the primary display.
 - [ ] At 100%, 150%, and 200% display scaling, the main window, settings, onboarding, mini window, and opacity panel have no overlapping text or clipped controls.
 

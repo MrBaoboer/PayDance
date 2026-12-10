@@ -186,4 +186,55 @@ describe("desktop session visibility", () => {
     expect(windowVisible.value).toBe(false);
     expect(saveStateNow).not.toHaveBeenCalled();
   });
+
+  it("reports exiting state and skips post-quit saves from an in-flight window-shown check", async () => {
+    let resolveOnScreen!: (moved: boolean) => void;
+    const ensureWindowOnScreen = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolveOnScreen = resolve;
+        }),
+    );
+    const windowVisible = ref(false);
+    const saveStateNow = vi.fn(async () => undefined);
+    let onShown = () => {};
+    const appWindow = {
+      hide: vi.fn(async () => undefined),
+      isMinimized: vi.fn(async () => false),
+      isVisible: vi.fn(async () => false),
+      listen: async <T>(name: string, handler: (event: { payload: T }) => void) => {
+        if (name === windowShownEventName) {
+          onShown = () => handler({ payload: undefined as T });
+        }
+        return () => undefined;
+      },
+      onCloseRequested: async () => () => undefined,
+      onResized: async () => () => undefined,
+      show: vi.fn(async () => undefined),
+    };
+    const lifecycle = useAppWindowLifecycle(appWindow, {
+      ensureWindowOnScreen,
+      fullSize: ref(fullWindowSize),
+      isMiniMode: ref(true),
+      isSettingsReady: ref(true),
+      miniSize: ref(miniDefaultSize),
+      saveStateNow,
+      updateMiniOpacityPercent: () => undefined,
+      windowVisible,
+    });
+
+    await lifecycle.registerWindowLifecycle();
+    await lifecycle.restoreWindowVisibility(true);
+    expect(lifecycle.isExiting()).toBe(false);
+
+    onShown();
+    expect(lifecycle.prepareForExit(true)).toBe(true);
+    expect(lifecycle.isExiting()).toBe(true);
+
+    resolveOnScreen(true);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(saveStateNow).not.toHaveBeenCalled();
+  });
 });

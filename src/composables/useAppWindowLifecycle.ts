@@ -158,7 +158,7 @@ export function useAppWindowLifecycle(
     // so re-check reachability every time instead of only at startup.
     unlisteners.push(
       await appWindow.listen(windowShownEventName, () => {
-        if (!windowRestored) return;
+        if (exiting || !windowRestored) return;
         const visibilityChanged = !windowVisible.value;
         windowVisible.value = true;
         onWindowShown();
@@ -167,7 +167,7 @@ export function useAppWindowLifecycle(
         void ensureWindowOnScreen()
           .catch(() => false)
           .then((moved) => {
-            if (moved || visibilityChanged) return saveStateNow();
+            if (!exiting && (moved || visibilityChanged)) return saveStateNow();
           });
       }),
     );
@@ -203,9 +203,12 @@ export function useAppWindowLifecycle(
     return true;
   };
 
+  const isExiting = () => exiting;
+
   return {
     clearWindowLifecycleTimers,
     hideWindowToTray,
+    isExiting,
     prepareForExit,
     registerWindowLifecycle,
     restoreWindowVisibility,

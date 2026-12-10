@@ -41,14 +41,16 @@ pub(crate) fn migrate_windows_autostart(app_name: &str) {
     };
     let executable = executable.to_string_lossy();
 
-    // The plugin can write either hive. Update only an existing entry for this executable,
-    // keeping Task Manager's independent StartupApproved setting intact.
+    // The plugin can write either hive. Probe read-only first so normal launches never
+    // request write access to HKLM/HKCU Run keys, and update only an existing legacy entry
+    // for this executable so Task Manager's independent StartupApproved setting stays intact.
     for root in [&CURRENT_USER, &LOCAL_MACHINE] {
-        if let Ok(key) = root.options().read().write().open(RUN_KEY)
-            && let Ok(command) = key.get_string(app_name)
+        if let Ok(read_key) = root.open(RUN_KEY)
+            && let Ok(command) = read_key.get_string(app_name)
             && let Some(updated) = migrate_run_command(&command, &executable)
+            && let Ok(write_key) = root.options().read().write().open(RUN_KEY)
         {
-            let _ = key.set_string(app_name, updated);
+            let _ = write_key.set_string(app_name, updated);
         }
     }
 }

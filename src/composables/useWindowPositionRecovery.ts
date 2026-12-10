@@ -7,6 +7,7 @@ import { PhysicalPosition } from "@tauri-apps/api/dpi";
 import { availableMonitors, primaryMonitor } from "@tauri-apps/api/window";
 import type { Ref } from "vue";
 import {
+  getDesktopWindowShadowInset,
   isWindowPositionVisible,
   resolveVisibleWindowPosition,
   sanitizeWindowPosition,
@@ -125,6 +126,8 @@ export function useWindowPositionRecovery({
       isMiniMode.value,
     );
 
+  const activeShadowInset = () => getDesktopWindowShadowInset(isMiniMode.value);
+
   const restoreWindowPosition = async (
     savedPosition: WindowPosition | undefined = readWindowPosition(),
   ) => {
@@ -133,6 +136,7 @@ export function useWindowPositionRecovery({
     const visiblePosition = resolveVisibleWindowPosition({
       fallbackPosition: fallbackMainPosition,
       position: savedPosition,
+      shadowInset: activeShadowInset(),
       size: activeHostSize(),
       workAreas: await readMonitorWorkAreas(),
     });
@@ -170,6 +174,7 @@ export function useWindowPositionRecovery({
     const visiblePosition = resolveVisibleWindowPosition({
       fallbackPosition: fallbackMainPosition,
       position: currentPosition ?? readWindowPosition() ?? fallbackMainPosition,
+      shadowInset: activeShadowInset(),
       size,
       workAreas,
     });

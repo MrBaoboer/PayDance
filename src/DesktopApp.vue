@@ -166,9 +166,8 @@ const startDrag = async (event: MouseEvent) => {
   if (target.closest("button, input, label, a, select, textarea")) return;
   await appWindow.startDragging();
 };
-const startResize = async (direction: ResizeDirection) => {
-  await appWindow.startResizeDragging(direction);
-};
+const startResize = (direction: ResizeDirection) =>
+  appWindow.startResizeDragging(direction);
 const lifecycle = useAppWindowLifecycle(appWindow, {
   ensureWindowOnScreen: windowPosition.ensureWindowOnScreen,
   fullSize,
@@ -206,30 +205,36 @@ const unlisteners: Array<() => void> = [];
 onMounted(async () => {
   if (isOpacityPanelWindow) return;
 
-  unlisteners.push(...(await lifecycle.registerWindowLifecycle()));
+  let preferencesApplied = false;
+  unlisteners.push(
+    ...(await lifecycle.registerWindowLifecycle()),
+    await appWindow.listen<boolean | null>("before-app-exit", async ({ payload }) => {
+      if (!lifecycle.prepareForExit(payload)) return;
+      try {
+        if (preferencesApplied) await saveStateNow();
+      } finally {
+        const { exit } = await import("@tauri-apps/plugin-process");
+        await exit(0);
+      }
+    }),
+  );
   const preferences = await loadWindowPreferences();
+  if (lifecycle.isExiting()) return;
   windowPrefs.applyLoadedWindowPreferences(preferences);
   windowVisible.value = preferences.windowVisible !== false;
+  preferencesApplied = true;
   await applyThemeMode(themeMode.value, { beforeShow: true, persist: false }).catch(
     () => undefined,
   );
   await applyWindowMode().catch(() => undefined);
   await windowPosition.restoreWindowPosition().catch(() => undefined);
+  if (lifecycle.isExiting()) return;
   void appWindow.emit(trayStateChangedEventName, {
     isMiniMode: isMiniMode.value,
     alwaysOnTop: alwaysOnTop.value,
   });
 
   unlisteners.push(
-    await appWindow.listen<boolean | null>("before-app-exit", async ({ payload }) => {
-      if (!lifecycle.prepareForExit(payload)) return;
-      try {
-        await saveStateNow();
-      } finally {
-        const { exit } = await import("@tauri-apps/plugin-process");
-        await exit(0);
-      }
-    }),
     await appWindow.onMoved(({ payload: position }) => {
       if (!windowPosition.recordWindowPosition(position)) return;
       scheduleSaveState();
@@ -240,11 +245,11 @@ onMounted(async () => {
       toggleMiniMode: shell.toggleMiniMode,
     })),
   );
-
   const isAutostartLaunch = await invoke<boolean>("is_autostart_launch").catch(
     () => false,
   );
   await lifecycle.restoreWindowVisibility(isAutostartLaunch);
+  if (lifecycle.isExiting()) return;
   await autostart.refreshAutostart();
   startTicker();
   updater.startUpdateMonitor();
@@ -256,9 +261,7 @@ onBeforeUnmount(() => {
   clearSaveStateTimer();
   lifecycle.clearWindowLifecycleTimers();
   clearMiniDrag();
-  for (const unlisten of unlisteners) {
-    unlisten();
-  }
+  unlisteners.forEach((unlisten) => unlisten());
 });
 </script>
 

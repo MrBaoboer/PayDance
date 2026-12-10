@@ -79,12 +79,18 @@ describe("app chrome", () => {
 
   it("flushes pending state and exits from the frontend when tray quit is requested", () => {
     const exitListenerStart = desktopAppSource.indexOf('"before-app-exit"');
+    const loadPreferencesStart = desktopAppSource.indexOf(
+      "await loadWindowPreferences()",
+    );
     const exitListener = desktopAppSource.slice(
       exitListenerStart,
       desktopAppSource.indexOf("await appWindow.onMoved", exitListenerStart),
     );
 
+    expect(exitListenerStart).toBeGreaterThan(-1);
+    expect(exitListenerStart).toBeLessThan(loadPreferencesStart);
     expect(exitListener).toContain('await import("@tauri-apps/plugin-process")');
+    expect(exitListener).toContain("if (preferencesApplied)");
     expect(exitListener).toContain("await saveStateNow()");
     expect(exitListener).toContain("lifecycle.prepareForExit(payload)");
     expect(exitListener.indexOf("lifecycle.prepareForExit(payload)")).toBeLessThan(

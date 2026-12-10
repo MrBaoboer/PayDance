@@ -205,15 +205,23 @@ describe("repository metadata", () => {
     expect(releaseWorkflow).toContain("latest.json");
     expect(releaseWorkflow).toContain("Generate release manifest");
     expect(releaseWorkflow).toContain("release-manifest.json");
+    expect(releaseWorkflow).toContain('workflowRunId = "${{ github.run_id }}"');
     expect(releaseWorkflow).toContain("authenticodeStatus");
     expect(releaseWorkflow).toContain("Build artifact smoke");
     expect(releaseWorkflow).toContain("Verify dry-run release assets");
     expect(releaseWorkflow).toContain("Verify updater signature");
-    expect(releaseWorkflow).toContain("fail_on_unmatched_files: true");
+    expect(releaseWorkflow).toContain("if-no-files-found: error");
+    expect(releaseWorkflow).toContain("contents: read");
+    expect(releaseWorkflow).not.toContain("contents: write");
+    expect(releaseWorkflow).not.toContain("gh release edit");
     expect(releaseWorkflow).not.toContain(
       '$sigArg = if (Test-Path $sigFile) { "--sig-file $sigFile" } else { "" }',
     );
 
+    expect(postReleaseSmoke).toContain("release:");
+    expect(postReleaseSmoke).toContain("- published");
+    expect(postReleaseSmoke).toContain(".workflowRunId");
+    expect(postReleaseSmoke).toContain("gh run view");
     expect(postReleaseSmoke).toContain(
       'jq -e \'.platforms["windows-x86_64"].signature | type == "string" and length > 0\' latest.json',
     );
