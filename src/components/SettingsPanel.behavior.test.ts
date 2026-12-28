@@ -44,6 +44,16 @@ describe("SettingsPanel behavior", () => {
   it("shows only the inputs required by the selected salary mode", async () => {
     const wrapper = mountSettingsPanel();
 
+    expect(wrapper.findAll('input[type="number"]').length).toBeGreaterThanOrEqual(1);
+    expect(wrapper.text()).toContain("本月自动核算");
+
+    await wrapper.setProps({
+      config: {
+        ...defaultSalaryConfig,
+        monthlyCalcMode: "manual",
+        workdays: [...defaultSalaryConfig.workdays],
+      },
+    });
     expect(wrapper.findAll('input[type="number"]').length).toBeGreaterThanOrEqual(2);
 
     await wrapper.setProps({

@@ -84,8 +84,25 @@ export interface Messages {
   "salaryAmount.unitYuan": string;
   "salaryAmount.unitDays": string;
   "salaryAmount.monthlySalary": string;
+  "salaryAmount.grossMonthlySalary": string;
   "salaryAmount.dailySalary": string;
   "salaryAmount.hourlyRate": string;
+  "salaryAmount.monthlyCalcMode": string;
+  "salaryAmount.calcAutoWorkdays": string;
+  "salaryAmount.calcCalendarDays": string;
+  "salaryAmount.calcManual": string;
+  "salaryAmount.chinaHolidays": string;
+  "salaryAmount.autoDaysSummary": string;
+  "salaryAmount.grossModeToggle": string;
+  "salaryAmount.socialSecurityBase": string;
+  "salaryAmount.socialSecurityRate": string;
+  "salaryAmount.housingFundBase": string;
+  "salaryAmount.housingFundRate": string;
+  "salaryAmount.specialDeduction": string;
+  "salaryAmount.sameAsSalaryPlaceholder": string;
+  "salaryAmount.includeHousingFund": string;
+  "salaryAmount.taxSummaryMain": string;
+  "salaryAmount.taxSummaryDetail": string;
 
   // ── Settings → work time ───────────────────────────────────────────────
   "workTime.start": string;
@@ -175,6 +192,10 @@ export interface Messages {
   "validation.salaryTooLarge": string;
   "validation.workDaysPositive": string;
   "validation.workDaysRange": string;
+  "validation.insuranceBaseRange": string;
+  "validation.socialRateRange": string;
+  "validation.housingRateRange": string;
+  "validation.specialDeductionRange": string;
   "validation.workdaysMinOne": string;
   "validation.workdaysError": string;
   "validation.startTimeError": string;

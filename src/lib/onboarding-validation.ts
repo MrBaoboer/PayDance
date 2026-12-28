@@ -11,6 +11,13 @@ const salaryIssueFieldsByType = {
   monthly: new Set<SalaryConfigIssue["field"]>([
     "monthlySalary",
     "salaryType",
+    "monthlyCalcMode",
+    "salaryInputMode",
+    "socialSecurityBase",
+    "socialSecurityRate",
+    "housingFundBase",
+    "housingFundRate",
+    "specialDeduction",
     "workDaysPerMonth",
   ]),
 };

@@ -4,6 +4,7 @@
 // Additional terms: see /legal/ADDITIONAL_TERMS.md
 
 import type { SalaryConfig } from "./config";
+import { isEffectiveWorkday } from "./holidays";
 import {
   dateAtMinutes,
   normalizeBreakEnd,
@@ -16,8 +17,20 @@ import {
 export type WorkSpan = readonly [Date, Date];
 
 export function isConfiguredWorkday(date: Date, config: SalaryConfig) {
+  if (config.salaryType === "monthly" && config.monthlyCalcMode === "calendar-days") {
+    return true;
+  }
+
   if (!Array.isArray(config.workdays) || config.workdays.length <= 0) {
     return false;
+  }
+
+  if (
+    config.salaryType === "monthly" &&
+    config.monthlyCalcMode === "auto-workdays" &&
+    (config.chinaHolidays ?? true)
+  ) {
+    return isEffectiveWorkday(date, config.workdays, true);
   }
 
   return config.workdays.includes(date.getDay());

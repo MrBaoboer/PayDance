@@ -5,9 +5,12 @@
 
 import {
   defaultSalaryConfig,
+  maxSalaryAmount,
   maxWorkDaysPerMonth,
   validateSalaryConfig,
+  type MonthlyCalcMode,
   type SalaryConfig,
+  type SalaryInputMode,
   type SalaryType,
 } from "./salary";
 import { parseTimeToMinutes } from "./salary/time";
@@ -27,15 +30,26 @@ export type RecoveredSalaryConfig = {
 
 const defaultWorkdays = defaultSalaryConfig.workdays;
 const salaryTypes: SalaryType[] = ["monthly", "daily", "hourly"];
+const monthlyCalcModes: MonthlyCalcMode[] = ["auto-workdays", "calendar-days", "manual"];
+const salaryInputModes: SalaryInputMode[] = ["net", "gross"];
 
 const isPositiveNumber = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value > 0;
+
+const isNonNegativeNumber = (value: unknown, max: number): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= max;
 
 const isWorkDaysPerMonth = (value: unknown): value is number =>
   isPositiveNumber(value) && value <= maxWorkDaysPerMonth;
 
 const isSalaryType = (value: unknown): value is SalaryType =>
   typeof value === "string" && salaryTypes.includes(value as SalaryType);
+
+const isMonthlyCalcMode = (value: unknown): value is MonthlyCalcMode =>
+  typeof value === "string" && monthlyCalcModes.includes(value as MonthlyCalcMode);
+
+const isSalaryInputMode = (value: unknown): value is SalaryInputMode =>
+  typeof value === "string" && salaryInputModes.includes(value as SalaryInputMode);
 
 const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 
@@ -96,6 +110,36 @@ function normalizeSalaryConfig(
     workDaysPerMonth: isWorkDaysPerMonth(savedConfig?.workDaysPerMonth)
       ? savedConfig.workDaysPerMonth
       : defaultSalaryConfig.workDaysPerMonth,
+    monthlyCalcMode: isMonthlyCalcMode(savedConfig?.monthlyCalcMode)
+      ? savedConfig.monthlyCalcMode
+      : defaultSalaryConfig.monthlyCalcMode,
+    chinaHolidays: isBoolean(savedConfig?.chinaHolidays)
+      ? savedConfig.chinaHolidays
+      : defaultSalaryConfig.chinaHolidays,
+    salaryInputMode: isSalaryInputMode(savedConfig?.salaryInputMode)
+      ? savedConfig.salaryInputMode
+      : defaultSalaryConfig.salaryInputMode,
+    socialSecurityBase: isNonNegativeNumber(
+      savedConfig?.socialSecurityBase,
+      maxSalaryAmount,
+    )
+      ? savedConfig.socialSecurityBase
+      : defaultSalaryConfig.socialSecurityBase,
+    socialSecurityRate: isNonNegativeNumber(savedConfig?.socialSecurityRate, 30)
+      ? savedConfig.socialSecurityRate
+      : defaultSalaryConfig.socialSecurityRate,
+    housingFundBase: isNonNegativeNumber(savedConfig?.housingFundBase, maxSalaryAmount)
+      ? savedConfig.housingFundBase
+      : defaultSalaryConfig.housingFundBase,
+    housingFundRate: isNonNegativeNumber(savedConfig?.housingFundRate, 24)
+      ? savedConfig.housingFundRate
+      : defaultSalaryConfig.housingFundRate,
+    specialDeduction: isNonNegativeNumber(savedConfig?.specialDeduction, 100_000)
+      ? savedConfig.specialDeduction
+      : defaultSalaryConfig.specialDeduction,
+    includeHousingFund: isBoolean(savedConfig?.includeHousingFund)
+      ? savedConfig.includeHousingFund
+      : defaultSalaryConfig.includeHousingFund,
     workdays: normalizeWorkdays(savedConfig?.workdays),
     startTime: isValidTime(savedConfig?.startTime)
       ? savedConfig.startTime
@@ -120,6 +164,15 @@ function normalizeSalaryConfig(
     ["dailySalary", isPositiveNumber],
     ["hourlyRate", isPositiveNumber],
     ["workDaysPerMonth", isWorkDaysPerMonth],
+    ["monthlyCalcMode", isMonthlyCalcMode],
+    ["chinaHolidays", isBoolean],
+    ["salaryInputMode", isSalaryInputMode],
+    ["socialSecurityBase", (value) => isNonNegativeNumber(value, maxSalaryAmount)],
+    ["socialSecurityRate", (value) => isNonNegativeNumber(value, 30)],
+    ["housingFundBase", (value) => isNonNegativeNumber(value, maxSalaryAmount)],
+    ["housingFundRate", (value) => isNonNegativeNumber(value, 24)],
+    ["specialDeduction", (value) => isNonNegativeNumber(value, 100_000)],
+    ["includeHousingFund", isBoolean],
     [
       "workdays",
       (value) => Array.isArray(value) && value.length > 0 && value.every(isWorkday),

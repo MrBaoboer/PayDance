@@ -4,6 +4,8 @@
 // Additional terms: see /legal/ADDITIONAL_TERMS.md
 
 export type SalaryType = "monthly" | "daily" | "hourly";
+export type MonthlyCalcMode = "auto-workdays" | "calendar-days" | "manual";
+export type SalaryInputMode = "net" | "gross";
 
 export type SalaryStatus =
   | "invalid-config"
@@ -19,6 +21,15 @@ export type SalaryConfig = {
   dailySalary: number;
   hourlyRate: number;
   workDaysPerMonth: number;
+  monthlyCalcMode?: MonthlyCalcMode;
+  chinaHolidays?: boolean;
+  salaryInputMode?: SalaryInputMode;
+  socialSecurityBase?: number;
+  socialSecurityRate?: number;
+  housingFundBase?: number;
+  housingFundRate?: number;
+  specialDeduction?: number;
+  includeHousingFund?: boolean;
   workdays: number[];
   startTime: string;
   endTime: string;
@@ -53,6 +64,15 @@ export const defaultSalaryConfig: SalaryConfig = {
   dailySalary: 360,
   hourlyRate: 45,
   workDaysPerMonth: 22,
+  monthlyCalcMode: "auto-workdays",
+  chinaHolidays: true,
+  salaryInputMode: "net",
+  socialSecurityBase: 0,
+  socialSecurityRate: 10.5,
+  housingFundBase: 0,
+  housingFundRate: 12,
+  specialDeduction: 1500,
+  includeHousingFund: true,
   workdays: [1, 2, 3, 4, 5],
   startTime: "09:30",
   endTime: "18:30",

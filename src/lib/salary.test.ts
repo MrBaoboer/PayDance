@@ -42,6 +42,7 @@ const at = (time: string) => new Date(`2026-05-11T${time}:00`);
 const config: SalaryConfig = {
   ...defaultSalaryConfig,
   salaryType: "monthly",
+  monthlyCalcMode: "manual",
   monthlySalary: 21750,
   dailySalary: 1000,
   hourlyRate: 125,
@@ -554,7 +555,7 @@ describe("validateSalaryConfig", () => {
 describe("validateSalaryConfig bounds", () => {
   it("rejects more than 31 work days per month", () => {
     const issues = validateSalaryConfig(
-      { ...defaultSalaryConfig, workDaysPerMonth: 32 },
+      { ...defaultSalaryConfig, monthlyCalcMode: "manual", workDaysPerMonth: 32 },
       vt,
     );
 

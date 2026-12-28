@@ -3,7 +3,13 @@
 //
 // Additional terms: see /legal/ADDITIONAL_TERMS.md
 
-import type { SalaryConfig, SalaryConfigIssue, SalaryType } from "./config";
+import type {
+  MonthlyCalcMode,
+  SalaryConfig,
+  SalaryConfigIssue,
+  SalaryInputMode,
+  SalaryType,
+} from "./config";
 import {
   normalizeBreakEnd,
   normalizeTimeInsideWorkWindow,
@@ -13,11 +19,14 @@ import {
 import type { Messages } from "../../i18n/types";
 
 const salaryTypes: SalaryType[] = ["monthly", "daily", "hourly"];
+const monthlyCalcModes: MonthlyCalcMode[] = ["auto-workdays", "calendar-days", "manual"];
+const salaryInputModes: SalaryInputMode[] = ["net", "gross"];
 
 export const maxWorkDaysPerMonth = 31;
 export const maxSalaryAmount = 100_000_000;
 
 const hasPositiveNumber = (value: number) => Number.isFinite(value) && value > 0;
+const isNonNegativeNumber = (value: number) => Number.isFinite(value) && value >= 0;
 
 const isValidWorkday = (day: number) => Number.isInteger(day) && day >= 0 && day <= 6;
 
@@ -64,16 +73,68 @@ export function validateSalaryConfig(
     issues.push({ field: "hourlyRate", message: t("validation.salaryTooLarge") });
   }
 
-  if (salaryType === "monthly" && !hasPositiveNumber(config.workDaysPerMonth)) {
-    issues.push({
-      field: "workDaysPerMonth",
-      message: t("validation.workDaysPositive"),
-    });
-  } else if (salaryType === "monthly" && config.workDaysPerMonth > maxWorkDaysPerMonth) {
-    issues.push({
-      field: "workDaysPerMonth",
-      message: t("validation.workDaysRange"),
-    });
+  const monthlyCalcMode = config.monthlyCalcMode ?? "manual";
+  const salaryInputMode = config.salaryInputMode ?? "net";
+
+  if (salaryType === "monthly" && !monthlyCalcModes.includes(monthlyCalcMode)) {
+    issues.push({ field: "monthlyCalcMode", message: t("validation.salaryTypeError") });
+  }
+
+  if (salaryType === "monthly" && !salaryInputModes.includes(salaryInputMode)) {
+    issues.push({ field: "salaryInputMode", message: t("validation.salaryTypeError") });
+  }
+
+  if (salaryType === "monthly" && monthlyCalcMode === "manual") {
+    if (!hasPositiveNumber(config.workDaysPerMonth)) {
+      issues.push({
+        field: "workDaysPerMonth",
+        message: t("validation.workDaysPositive"),
+      });
+    } else if (config.workDaysPerMonth > maxWorkDaysPerMonth) {
+      issues.push({
+        field: "workDaysPerMonth",
+        message: t("validation.workDaysRange"),
+      });
+    }
+  }
+
+  if (salaryType === "monthly" && salaryInputMode === "gross") {
+    const socialBase = config.socialSecurityBase ?? 0;
+    const socialRate = config.socialSecurityRate ?? 10.5;
+    const housingBase = config.housingFundBase ?? 0;
+    const housingRate = config.housingFundRate ?? 12;
+    const deduction = config.specialDeduction ?? 1500;
+
+    if (!isNonNegativeNumber(socialBase) || socialBase > maxSalaryAmount) {
+      issues.push({
+        field: "socialSecurityBase",
+        message: t("validation.insuranceBaseRange"),
+      });
+    }
+    if (!isNonNegativeNumber(socialRate) || socialRate > 30) {
+      issues.push({
+        field: "socialSecurityRate",
+        message: t("validation.socialRateRange"),
+      });
+    }
+    if (!isNonNegativeNumber(housingBase) || housingBase > maxSalaryAmount) {
+      issues.push({
+        field: "housingFundBase",
+        message: t("validation.insuranceBaseRange"),
+      });
+    }
+    if (!isNonNegativeNumber(housingRate) || housingRate > 24) {
+      issues.push({
+        field: "housingFundRate",
+        message: t("validation.housingRateRange"),
+      });
+    }
+    if (!isNonNegativeNumber(deduction) || deduction > 100_000) {
+      issues.push({
+        field: "specialDeduction",
+        message: t("validation.specialDeductionRange"),
+      });
+    }
   }
 
   if (!Array.isArray(config.workdays) || config.workdays.length <= 0) {
