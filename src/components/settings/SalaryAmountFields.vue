@@ -5,8 +5,11 @@
 // Additional terms: see /legal/ADDITIONAL_TERMS.md
 import { computed, useId } from "vue";
 import { parseNumberInput } from "../../lib/number-input";
+import { formatYuan } from "../../lib/money-format";
 import {
   maxWorkDaysPerMonth,
+  resolveEffectiveMonthlySalary,
+  resolveEffectivePaidDays,
   type SalaryConfig,
   type SalaryConfigIssue,
 } from "../../lib/salary";
@@ -14,8 +17,9 @@ import { createGetSalaryAmountLabel } from "../../lib/settings-form";
 import { defaultCurrencySymbol } from "../../lib/currency";
 import { useCurrency } from "../../composables/useCurrency";
 import { useI18n } from "../../composables/useI18n";
+import MonthlyTaxFields from "./MonthlyTaxFields.vue";
 
-const { t } = useI18n();
+const { locale, t } = useI18n();
 const { currencySymbol } = useCurrency();
 
 const props = defineProps<{
@@ -28,9 +32,27 @@ const emit = defineEmits<{
   "update:config": [config: SalaryConfig];
 }>();
 
-const salaryAmountLabel = computed(() =>
-  createGetSalaryAmountLabel(t.value)(props.config.salaryType),
+const salaryAmountLabel = computed(() => {
+  if (props.config.salaryType === "monthly" && props.config.salaryInputMode === "gross") {
+    return t.value("salaryAmount.grossMonthlySalary");
+  }
+  return createGetSalaryAmountLabel(t.value)(props.config.salaryType);
+});
+
+const isManualMonthlyDays = computed(
+  () => (props.config.monthlyCalcMode ?? "auto-workdays") === "manual",
 );
+
+const autoDaysSummary = computed(() => {
+  const days = resolveEffectivePaidDays(props.config);
+  const { effectiveMonthly } = resolveEffectiveMonthlySalary(props.config);
+  const daily = days > 0 ? effectiveMonthly / days : 0;
+  const formatted = formatYuan(daily, locale.value, 2);
+  const dailyText = currencySymbol.value
+    ? `${currencySymbol.value}${formatted}`
+    : formatted;
+  return t.value("salaryAmount.autoDaysSummary", { days, daily: dailyText });
+});
 
 // Show the localized Yuan word only when using the default ¥ symbol; show custom symbols
 // verbatim; hide the unit when the user explicitly cleared the currency symbol.
@@ -117,7 +139,7 @@ const updateNumberConfig = <Key extends keyof SalaryConfig>(key: Key, event: Eve
       </span>
     </label>
     <label
-      v-if="config.salaryType === 'monthly'"
+      v-if="config.salaryType === 'monthly' && isManualMonthlyDays"
       class="field"
       :for="`${idPrefix}-work-days-per-month`"
       :class="{ 'is-invalid': hasIssue('workDaysPerMonth') }"
@@ -136,7 +158,17 @@ const updateNumberConfig = <Key extends keyof SalaryConfig>(key: Key, event: Eve
         <span class="field-unit">{{ t("salaryAmount.unitDays") }}</span>
       </span>
     </label>
+    <div v-else-if="config.salaryType === 'monthly'" class="auto-days-note" role="status">
+      <span>{{ autoDaysSummary }}</span>
+    </div>
   </div>
+  <MonthlyTaxFields
+    v-if="config.salaryType === 'monthly'"
+    :config="config"
+    :density="density"
+    :has-issue="hasIssue"
+    @update:config="emit('update:config', $event)"
+  />
 </template>
 
 <style scoped>
@@ -240,5 +272,19 @@ const updateNumberConfig = <Key extends keyof SalaryConfig>(key: Key, event: Eve
 .field.is-invalid .field-input-wrap {
   border-color: rgb(245 158 11 / 0.68);
   box-shadow: 0 0 0 3px rgb(245 158 11 / 0.12);
+}
+
+.auto-days-note {
+  display: flex;
+  align-items: center;
+  align-self: end;
+  min-height: clamp(34px, 8.2cqh, 40px);
+  padding: 0 11px;
+  border: 1px dashed var(--line);
+  border-radius: var(--ui-radius-sm, 10px);
+  color: var(--muted);
+  font-size: var(--ui-font-xs, 12px);
+  font-weight: 600;
+  line-height: 1.35;
 }
 </style>

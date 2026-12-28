@@ -40,12 +40,18 @@ describe("SalaryAmountFields", () => {
     ]);
   });
 
-  it("shows monthly salary and monthly work days in monthly mode", () => {
-    const wrapper = mountSalaryAmountFields();
+  it("shows monthly salary and auto days summary by default, and manual days input when manual mode is selected", () => {
+    const autoWrapper = mountSalaryAmountFields();
+    expect(autoWrapper.findAll('input[type="number"]')).toHaveLength(1);
+    expect(autoWrapper.text()).toContain("月薪");
+    expect(autoWrapper.text()).toContain("本月自动核算");
 
-    expect(wrapper.findAll('input[type="number"]')).toHaveLength(2);
-    expect(wrapper.text()).toContain("月薪");
-    expect(wrapper.text()).toContain("每月工作天数");
+    const manualWrapper = mountSalaryAmountFields({
+      ...defaultSalaryConfig,
+      monthlyCalcMode: "manual",
+    });
+    expect(manualWrapper.findAll('input[type="number"]')).toHaveLength(2);
+    expect(manualWrapper.text()).toContain("每月工作天数");
   });
 
   it("shows only daily salary in daily mode", () => {
@@ -81,7 +87,10 @@ describe("SalaryAmountFields", () => {
   });
 
   it("caps monthly work days input at 31", () => {
-    const wrapper = mountSalaryAmountFields();
+    const wrapper = mountSalaryAmountFields({
+      ...defaultSalaryConfig,
+      monthlyCalcMode: "manual",
+    });
     const inputs = wrapper.findAll('input[type="number"]');
 
     expect(inputs[1]?.attributes("max")).toBe("31");

@@ -9,7 +9,9 @@ import {
   type SalarySnapshot,
   type SalaryStatus,
 } from "./config";
+import { countWorkdaysInCalendarMonth, daysInCalendarMonth } from "./holidays";
 import { isWithinNightWorkWindow, spansTouchNightWorkWindow } from "./night-shift";
+import { calculateAfterTaxSalary, type AfterTaxBreakdown } from "./tax";
 import {
   clamp,
   normalizeBreakEnd,
@@ -71,9 +73,55 @@ function getConfiguredWorkMsPerDay(config: SalaryConfig) {
   return 0;
 }
 
+export function resolveEffectivePaidDays(
+  config: SalaryConfig,
+  referenceDate: Date = new Date(),
+): number {
+  const mode = config.monthlyCalcMode ?? "manual";
+  const year = referenceDate.getFullYear();
+  const month = referenceDate.getMonth();
+
+  if (mode === "calendar-days") {
+    return daysInCalendarMonth(year, month);
+  }
+
+  if (mode === "auto-workdays") {
+    const count = countWorkdaysInCalendarMonth(
+      year,
+      month,
+      config.workdays,
+      config.chinaHolidays ?? true,
+    );
+    return count > 0 ? count : daysInCalendarMonth(year, month);
+  }
+
+  return config.workDaysPerMonth;
+}
+
+export function resolveEffectiveMonthlySalary(config: SalaryConfig): {
+  effectiveMonthly: number;
+  breakdown: AfterTaxBreakdown | null;
+} {
+  if (config.salaryInputMode === "gross") {
+    const breakdown = calculateAfterTaxSalary({
+      grossMonthly: config.monthlySalary,
+      socialSecurityBase: config.socialSecurityBase ?? 0,
+      socialSecurityRate: config.socialSecurityRate ?? 10.5,
+      housingFundBase: config.housingFundBase ?? 0,
+      housingFundRate: config.housingFundRate ?? 12,
+      specialDeduction: config.specialDeduction ?? 1500,
+      includeHousingFund: config.includeHousingFund ?? true,
+    });
+    return { effectiveMonthly: breakdown.effectiveMonthly, breakdown };
+  }
+
+  return { effectiveMonthly: config.monthlySalary, breakdown: null };
+}
+
 export function calculateSalaryRates(
   config: SalaryConfig,
   t: ValidateT = fallbackT,
+  referenceDate: Date = new Date(),
 ): SalaryRates {
   if (validateSalaryConfig(config, t).length > 0) {
     return { ...emptySalaryRates };
@@ -84,7 +132,7 @@ export function calculateSalaryRates(
     return { ...emptySalaryRates };
   }
 
-  const dailySalary = getDailySalary(config, workMsPerDay);
+  const dailySalary = getDailySalary(config, workMsPerDay, referenceDate);
   const workHours = workMsPerDay / 3_600_000;
   const hourlyRate = dailySalary / workHours;
   const minuteRate = hourlyRate / 60;
@@ -99,7 +147,7 @@ export function calculateSalaryRates(
   };
 }
 
-function getDailySalary(config: SalaryConfig, totalWorkMs: number) {
+function getDailySalary(config: SalaryConfig, totalWorkMs: number, referenceDate: Date) {
   const workHours = totalWorkMs / 3_600_000;
 
   if (config.salaryType === "daily") {
@@ -110,7 +158,9 @@ function getDailySalary(config: SalaryConfig, totalWorkMs: number) {
     return config.hourlyRate * workHours;
   }
 
-  return config.monthlySalary / config.workDaysPerMonth;
+  const { effectiveMonthly } = resolveEffectiveMonthlySalary(config);
+  const paidDays = resolveEffectivePaidDays(config, referenceDate);
+  return effectiveMonthly / paidDays;
 }
 
 function getSnapshotStatus(
@@ -189,7 +239,7 @@ export function calculateSalarySnapshot(
     return sum + clamp(nowMs - start.getTime(), 0, spanMs);
   }, 0);
 
-  const dailySalary = getDailySalary(config, totalWorkMs);
+  const dailySalary = getDailySalary(config, totalWorkMs, now);
   const workHours = totalWorkMs / 3_600_000;
   const hourlyRate = dailySalary / workHours;
   const minuteRate = hourlyRate / 60;

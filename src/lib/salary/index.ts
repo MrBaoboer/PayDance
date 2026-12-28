@@ -4,6 +4,8 @@
 // Additional terms: see /legal/ADDITIONAL_TERMS.md
 
 export * from "./config";
+export * from "./holidays";
 export * from "./snapshot";
+export * from "./tax";
 export * from "./validation";
 export * from "./work-spans";

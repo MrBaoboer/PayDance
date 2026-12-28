@@ -34,6 +34,7 @@ describe("onboarding step validation", () => {
   it("blocks salary issues on the salary step", () => {
     const config = {
       ...defaultSalaryConfig,
+      monthlyCalcMode: "manual" as const,
       monthlySalary: 0,
       workDaysPerMonth: 0,
     };
